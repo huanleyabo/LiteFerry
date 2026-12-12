@@ -1,0 +1,16 @@
+*.apk
+*.idsig
+*.exe
+*.syso
+*.jks
+*.keystore
+*.zip
+build/
+dist/
+.DS_Store
+Thumbs.db
+
+# 发布产物：dist/ 下的安装包需要入库以便随 Release 分发
+!dist/
+!dist/*.apk
+!dist/*.exe

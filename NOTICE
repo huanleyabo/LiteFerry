@@ -1,0 +1,9 @@
+轻渡 LiteFerry
+Copyright 2026 LiteFerry Contributors
+
+This product is licensed under the Apache License, Version 2.0
+(http://www.apache.org/licenses/LICENSE-2.0).
+
+Third-party components:
+- Android 端仅使用 Android SDK 原生 API，无第三方依赖。
+- Windows 端仅使用 Go 标准库，无第三方依赖。
