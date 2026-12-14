@@ -1,0 +1,25 @@
+-dontobfuscate
+-dontoptimize
+-ignorewarnings
+-keep class com.liteferry.app.** { *; }
+-keep class org.apache.sshd.common.cipher.** { *; }
+-keep class org.apache.sshd.common.kex.** { *; }
+-keep class org.apache.sshd.common.mac.** { *; }
+-keep class org.apache.sshd.common.signature.** { *; }
+-keep class org.apache.sshd.common.compression.** { *; }
+-keep class org.apache.sshd.common.random.** { *; }
+-keep class org.apache.sshd.common.digest.** { *; }
+-keep class org.apache.sshd.common.keyprovider.** { *; }
+-keep class org.apache.sshd.common.file.** { *; }
+-keep class org.apache.sshd.mina.** { *; }
+-keep class org.apache.sshd.server.** { *; }
+-keep class org.apache.sshd.sftp.** { *; }
+-keep class org.apache.mina.transport.socket.nio.** { *; }
+-keep class org.slf4j.** { *; }
+-dontwarn org.apache.sshd.**
+-dontwarn org.apache.mina.**
+-dontwarn org.slf4j.**
+-dontwarn javax.naming.**
+-dontwarn java.lang.management.**
+-dontwarn org.bouncycastle.**
+-dontwarn net.i2p.crypto.**

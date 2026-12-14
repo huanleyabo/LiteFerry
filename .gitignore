@@ -1,16 +1,22 @@
+# Build outputs
+build/
+out/
+dist/
 *.apk
-*.idsig
-*.exe
-*.syso
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Signing keys (NEVER commit private keystores!)
 *.jks
 *.keystore
-*.zip
-build/
-dist/
+keystore.properties
+local.properties
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
 .DS_Store
 Thumbs.db
-
-# 发布产物：dist/ 下的安装包需要入库以便随 Release 分发
-!dist/
-!dist/*.apk
-!dist/*.exe
