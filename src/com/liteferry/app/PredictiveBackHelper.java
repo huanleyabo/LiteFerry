@@ -3,8 +3,15 @@ package com.liteferry.app;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
 import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -21,18 +28,84 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 /**
- * 统一管理子页面「系统原生预测性返回跟手 + 页面内 1:1 跟手右滑」双通道交互：
- * 1. 页面默认保持不透明（AppTheme），且在根状态注销 OnBackInvokedCallback，
- *    将左右贴边手势完整交给 Android 系统原生跨页面预测性返回（TYPE_CROSS_ACTIVITY），实现真正的系统返回手势跟手；
- *    同时 LauncherActivity 在 onStart() 即刻恢复渲染，确保系统跟手返回时底层主页实时可见、绝不白屏。
- * 2. 在页面内部区域向右拖动时，触发第一帧立刻给出清脆触觉震动（GESTURE_START），
- *    并在 Android 11+ 动态开启 activity.setTranslucent(true) 实时露出底层主页，实现 1:1 逐像素跟手拖拽；
- *    若松手取消回弹，则自动恢复 setTranslucent(false)，不影响后续系统原生返回手势。
+ * 统一管理全应用子页面（极速快传 / 掌上 NAS / 外网穿透 / 关于）的「系统原生预测性返回跟手 + 页面内 1:1 零闪黑右滑」：
+ * 1. 页面始终保持不透明（绝不动态调用 setTranslucent(true) 触发 SurfaceFlinger 重建，彻底杜绝 1 帧黑闪）；
+ *    页面内右滑时直接以跳转前截取的主页实时快照为底图并联动渐亮遮罩，丝滑露出主页，零黑帧。
+ * 2. 处于页面根节点且主页在底层（!isTaskRoot()）时注销 OnBackInvokedCallback，完整保留 Android 系统原生边缘预测性返回跟手动画；
+ *    若处于子状态或任务栈根部（isTaskRoot()），则自动接管并兜底拉起主页，防止误退桌面。
  */
 public final class PredictiveBackHelper {
 
     public interface CanSwipeBack {
         boolean allow();
+    }
+
+    private static volatile Bitmap cachedLauncherSnapshot = null;
+
+    /** 在主页跳往任意子页面前截取 0.5x 轻量化主页实时快照，供子页面内 1:1 右滑时零闪黑展示 */
+    public static void captureLauncherBackdrop(Activity launcher) {
+        if (launcher == null || launcher.getWindow() == null) return;
+        try {
+            View decor = launcher.getWindow().getDecorView();
+            int w = decor.getWidth();
+            int h = decor.getHeight();
+            if (w <= 0 || h <= 0) return;
+            int sw = Math.max(1, w / 2);
+            int sh = Math.max(1, h / 2);
+            Bitmap bmp = Bitmap.createBitmap(sw, sh, Bitmap.Config.RGB_565);
+            Canvas c = new Canvas(bmp);
+            c.scale(0.5f, 0.5f);
+            decor.draw(c);
+            Bitmap old = cachedLauncherSnapshot;
+            cachedLauncherSnapshot = bmp;
+            if (old != null && !old.isRecycled()) {
+                old.recycle();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static final class SnapshotBackdropDrawable extends Drawable {
+        private final Bitmap bmp;
+        private final int fallbackColor;
+        private final Paint bmpPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private final Paint scrimPaint = new Paint();
+        private float revealProgress = 0f;
+
+        SnapshotBackdropDrawable(Bitmap bmp, int fallbackColor) {
+            this.bmp = bmp;
+            this.fallbackColor = fallbackColor;
+            scrimPaint.setColor(Color.BLACK);
+        }
+
+        void setRevealProgress(float p) {
+            this.revealProgress = Math.max(0f, Math.min(1f, p));
+            invalidateSelf();
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            if (bmp != null && !bmp.isRecycled()) {
+                // 轻微视差偏移 + 渐亮遮罩（iOS 级跟手质感）
+                int parallax = Math.round(-(1f - revealProgress) * b.width() * 0.08f);
+                canvas.save();
+                canvas.translate(parallax, 0);
+                canvas.drawBitmap(bmp, null, b, bmpPaint);
+                canvas.restore();
+                int scrimA = Math.round(42f * (1f - revealProgress));
+                if (scrimA > 0) {
+                    scrimPaint.setAlpha(scrimA);
+                    canvas.drawRect(b, scrimPaint);
+                }
+            } else {
+                canvas.drawColor(fallbackColor);
+            }
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter colorFilter) {}
+        @Override public int getOpacity() { return PixelFormat.OPAQUE; }
     }
 
     private final Activity activity;
@@ -45,9 +118,8 @@ public final class PredictiveBackHelper {
     private boolean trackingSwipe = false;
     private boolean dragging = false;
     private boolean finishing = false;
-    private boolean thresholdHapticFired = false;
-    private boolean dynamicTranslucentActive = false;
     private Drawable savedWindowBg = null;
+    private SnapshotBackdropDrawable activeBackdrop = null;
 
     private float downX = 0f;
     private float downY = 0f;
@@ -66,22 +138,49 @@ public final class PredictiveBackHelper {
         this.touchSlop = ViewConfiguration.get(activity).getScaledTouchSlop();
     }
 
+    public static void finishOrReturnHome(Activity activity, boolean withPopAnim) {
+        if (activity == null || activity.isFinishing()) return;
+        boolean needLaunchHome = false;
+        try {
+            needLaunchHome = activity.isTaskRoot();
+        } catch (Throwable ignored) {
+        }
+        if (needLaunchHome) {
+            try {
+                Intent home = new Intent(activity, LauncherActivity.class);
+                home.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                activity.startActivity(home);
+            } catch (Throwable ignored) {
+            }
+        }
+        activity.finish();
+        if (withPopAnim) {
+            activity.overridePendingTransition(R.anim.page_pop_enter, R.anim.page_pop_exit);
+        } else {
+            activity.overridePendingTransition(0, 0);
+        }
+    }
+
     public static void finishWithPop(Activity activity) {
         if (activity == null || activity.isFinishing()) return;
         View decor = activity.getWindow() != null ? activity.getWindow().getDecorView() : null;
         if (decor != null) triggerHaptic(decor, true);
-        activity.finish();
-        activity.overridePendingTransition(R.anim.page_pop_enter, R.anim.page_pop_exit);
+        finishOrReturnHome(activity, true);
     }
 
     /**
      * API 33+ 动态同步系统返回拦截：
-     * - shouldIntercept=true（如 WebView 可返回上一页、或处于多选模式）：注册回调拦截。
-     * - shouldIntercept=false（处于页面根节点）：注销回调，交还给系统原生预测性返回跟手动画！
+     * - 当页面存在子状态（多选 / 子目录 / WebView 可后退）或 isTaskRoot() 为 true 时注册回调拦截；
+     * - 正常位于子页面根节点且底层有主页时注销回调，100% 交还系统原生边缘预测性返回跟手动画！
      */
-    public void syncSystemBackIntercept(boolean shouldIntercept, final Runnable onBackAction) {
+    public void syncSystemBackIntercept(boolean subStateIntercept, final Runnable onBackAction) {
         this.interceptAction = onBackAction;
         if (Build.VERSION.SDK_INT < 33) return;
+        boolean shouldIntercept = subStateIntercept;
+        try {
+            if (activity.isTaskRoot()) shouldIntercept = true;
+        } catch (Throwable ignored) {
+        }
         try {
             OnBackInvokedDispatcher dispatcher = activity.getOnBackInvokedDispatcher();
             if (shouldIntercept && !isCallbackRegistered) {
@@ -102,13 +201,10 @@ public final class PredictiveBackHelper {
 
     public void cleanup() {
         syncSystemBackIntercept(false, null);
-        restoreOpaqueWindow();
+        restoreWindowBg();
         recycleVelocity();
     }
 
-    /**
-     * 在 Activity.dispatchTouchEvent 中调用；返回 true 表示事件已被页面内 1:1 跟手右滑消费。
-     */
     public boolean onDispatchTouchEvent(MotionEvent ev) {
         if (finishing || ev == null) return false;
         View content = activity.findViewById(android.R.id.content);
@@ -120,7 +216,6 @@ public final class PredictiveBackHelper {
                 downX = ev.getRawX();
                 downY = ev.getRawY();
                 dragging = false;
-                thresholdHapticFired = false;
                 boolean allowed = (canSwipeBack == null || canSwipeBack.allow());
                 trackingSwipe = allowed && !isTouchOnExcludedView(content, downX, downY);
                 if (trackingSwipe) {
@@ -146,9 +241,8 @@ public final class PredictiveBackHelper {
                 if (!dragging) {
                     if (dx > touchSlop && dx > Math.abs(dy) * 1.45f) {
                         dragging = true;
-                        thresholdHapticFired = false;
                         triggerHaptic(content, true);
-                        enableDynamicTranslucent();
+                        installSnapshotBackdrop();
                         content.animate().cancel();
                         ensureCornerProvider(content);
                         MotionEvent cancel = MotionEvent.obtain(ev);
@@ -166,7 +260,6 @@ public final class PredictiveBackHelper {
                     float w = Math.max(1f, content.getWidth());
                     float clampedDx = Math.max(0f, dx);
                     float progress = Math.min(1f, clampedDx / w);
-
                     applyProgress(content, clampedDx, progress);
                     return true;
                 }
@@ -215,30 +308,31 @@ public final class PredictiveBackHelper {
         }
     }
 
-    private void enableDynamicTranslucent() {
-        if (dynamicTranslucentActive || Build.VERSION.SDK_INT < 30) return;
+    private void installSnapshotBackdrop() {
+        if (activeBackdrop != null || activity.getWindow() == null) return;
         try {
-            if (activity.getWindow() != null) {
-                savedWindowBg = activity.getWindow().getDecorView().getBackground();
-                activity.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            }
-            activity.setTranslucent(true);
-            dynamicTranslucentActive = true;
+            savedWindowBg = activity.getWindow().getDecorView().getBackground();
+            ThemeManager.Palette p = ThemeManager.getPalette(activity);
+            activeBackdrop = new SnapshotBackdropDrawable(cachedLauncherSnapshot, p.bg);
+            activity.getWindow().setBackgroundDrawable(activeBackdrop);
         } catch (Throwable ignored) {
         }
     }
 
-    private void restoreOpaqueWindow() {
-        if (!dynamicTranslucentActive || Build.VERSION.SDK_INT < 30) return;
+    private void restoreWindowBg() {
+        if (activeBackdrop == null) return;
         try {
-            activity.setTranslucent(false);
-            if (activity.getWindow() != null && savedWindowBg != null) {
-                activity.getWindow().setBackgroundDrawable(savedWindowBg);
+            if (activity.getWindow() != null) {
+                if (savedWindowBg != null) {
+                    activity.getWindow().setBackgroundDrawable(savedWindowBg);
+                } else {
+                    activity.getWindow().setBackgroundDrawable(new ColorDrawable(ThemeManager.getPalette(activity).bg));
+                }
             }
         } catch (Throwable ignored) {
         }
         savedWindowBg = null;
-        dynamicTranslucentActive = false;
+        activeBackdrop = null;
     }
 
     private boolean isTouchOnExcludedView(View view, float rawX, float rawY) {
@@ -286,10 +380,14 @@ public final class PredictiveBackHelper {
         content.setElevation(24f * (1f - progress * 0.5f));
         currentCornerPx = maxCornerPx * Math.min(1f, progress * 2.4f);
         content.invalidateOutline();
+        if (activeBackdrop != null) {
+            activeBackdrop.setRevealProgress(progress);
+        }
     }
 
     private void animateFinish(View content, float targetX) {
         finishing = true;
+        if (activeBackdrop != null) activeBackdrop.setRevealProgress(1f);
         content.animate()
                 .translationX(targetX)
                 .translationY(0f)
@@ -302,8 +400,7 @@ public final class PredictiveBackHelper {
                     @Override
                     public void onAnimationEnd(Animator animation) {
                         content.animate().setListener(null);
-                        activity.finish();
-                        activity.overridePendingTransition(0, 0);
+                        finishOrReturnHome(activity, false);
                     }
                 })
                 .start();
@@ -324,7 +421,7 @@ public final class PredictiveBackHelper {
                         content.animate().setListener(null);
                         currentCornerPx = 0f;
                         content.invalidateOutline();
-                        restoreOpaqueWindow();
+                        restoreWindowBg();
                     }
                 })
                 .start();

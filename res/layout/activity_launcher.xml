@@ -60,6 +60,15 @@
                         android:textSize="13sp" />
                 </LinearLayout>
 
+                <!-- 内置三核心插件卡片容器（支持 1x1 真双列并排 / 2x1 / 2x2 与自定义材质） -->
+                <LinearLayout
+                    android:id="@+id/containerBuiltInPlugins"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:orientation="vertical">
+
                 <!-- 模式卡片 1：极速快传 -->
                 <LinearLayout
                     android:id="@+id/cardLaunchTransfer"
@@ -443,6 +452,16 @@
                     </FrameLayout>
                 </LinearLayout>
 
+                </LinearLayout>
+
+                <!-- 动态外部插件卡片容器（支持 1x1 双列 / 2x1 / 2x2 与自定义材质） -->
+                <LinearLayout
+                    android:id="@+id/containerExternalPlugins"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
                 <!-- 永久固定最底部卡片：系统与外观（保活 + 主题 + 设备杂项） -->
                 <LinearLayout
                     android:id="@+id/cardLauncherOverview"
@@ -674,214 +693,131 @@
                             android:textSize="14sp"
                             android:textStyle="bold" />
                     </FrameLayout>
+
                 </LinearLayout>
 
-                <!-- Card 5: 软件信息（四格三横杆列表 + 图标） -->
+                <!-- 独立「插件中心」卡片（点击管理 3 个内置核心插件与外部 .lfp 插件） -->
+                <LinearLayout
+                    android:id="@+id/cardLauncherPlugins"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/card_bg"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingLeft="22dp"
+                    android:paddingTop="18dp"
+                    android:paddingRight="22dp"
+                    android:paddingBottom="18dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvPluginCardTitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="插件中心"
+                                android:textColor="#111113"
+                                android:textSize="18sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvPluginCardBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginLeft="8dp"
+                                android:background="@drawable/pill_gray_bg"
+                                android:paddingLeft="8dp"
+                                android:paddingTop="2dp"
+                                android:paddingRight="8dp"
+                                android:paddingBottom="2dp"
+                                android:text="3 内置"
+                                android:textColor="#2563EB"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvPluginCardDesc"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="自定义卡片大小与样式、导入 .lfp 扩展插件"
+                            android:textColor="#71717A"
+                            android:textSize="12.5sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvPluginCardArrow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="12dp"
+                        android:text="›"
+                        android:textColor="#A1A1AA"
+                        android:textSize="24sp" />
+                </LinearLayout>
+
+                <!-- 独立「关于」卡片（点击进入独立关于页面） -->
                 <LinearLayout
                     android:id="@+id/cardLauncherAbout"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
+                    android:layout_marginTop="16dp"
                     android:background="@drawable/card_bg"
-                    android:orientation="vertical"
-                    android:padding="20dp">
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingLeft="22dp"
+                    android:paddingTop="18dp"
+                    android:paddingRight="22dp"
+                    android:paddingBottom="18dp">
 
                     <LinearLayout
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:layout_weight="1"
+                        android:orientation="vertical">
 
                         <TextView
                             android:id="@+id/tvAboutCardTitle"
-                            android:layout_width="0dp"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="软件信息"
+                            android:text="关于"
                             android:textColor="#111113"
-                            android:textSize="17sp"
+                            android:textSize="18sp"
                             android:textStyle="bold" />
 
                         <TextView
-                            android:id="@+id/tvAboutCardBadge"
+                            android:id="@+id/tvAboutCardDesc"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:background="@drawable/pill_blue_bg"
-                            android:paddingLeft="10dp"
-                            android:paddingTop="4dp"
-                            android:paddingRight="10dp"
-                            android:paddingBottom="4dp"
-                            android:text="v5.0.0"
-                            android:textColor="#52525B"
-                            android:textSize="11.5sp"
-                            android:textStyle="bold" />
+                            android:layout_marginTop="4dp"
+                            android:text="软件信息、隐私政策与用户协议"
+                            android:textColor="#71717A"
+                            android:textSize="12.5sp" />
                     </LinearLayout>
 
-                    <LinearLayout
-                        android:id="@+id/rowAboutList"
-                        android:layout_width="match_parent"
+                    <TextView
+                        android:id="@+id/tvAboutCardArrow"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:orientation="vertical">
-
-                        <LinearLayout
-                            android:id="@+id/itemAboutBilibili"
-                            android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <ImageView
-                                android:id="@+id/ivAboutBilibili"
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:src="@drawable/ic_about_bilibili"
-                                android:contentDescription="哔哩哔哩" />
-
-                            <TextView
-                                android:id="@+id/tvAboutBilibili"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginLeft="12dp"
-                                android:layout_weight="1"
-                                android:text="哔哩哔哩"
-                                android:textColor="#111113"
-                                android:textSize="14.5sp" />
-
-                            <TextView
-                                android:id="@+id/tvAboutBiliArrow"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="›"
-                                android:textColor="#A1A1AA"
-                                android:textSize="18sp" />
-                        </LinearLayout>
-
-                        <View
-                            android:id="@+id/divAbout1"
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:background="#F1F5F9" />
-
-                        <LinearLayout
-                            android:id="@+id/itemAboutDouyin"
-                            android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <ImageView
-                                android:id="@+id/ivAboutDouyin"
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:src="@drawable/ic_about_douyin"
-                                android:contentDescription="抖音" />
-
-                            <TextView
-                                android:id="@+id/tvAboutDouyin"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginLeft="12dp"
-                                android:layout_weight="1"
-                                android:text="抖音"
-                                android:textColor="#111113"
-                                android:textSize="14.5sp" />
-
-                            <TextView
-                                android:id="@+id/tvAboutDouyinArrow"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="›"
-                                android:textColor="#A1A1AA"
-                                android:textSize="18sp" />
-                        </LinearLayout>
-
-                        <View
-                            android:id="@+id/divAbout2"
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:background="#F1F5F9" />
-
-                        <LinearLayout
-                            android:id="@+id/itemAboutGithub"
-                            android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <ImageView
-                                android:id="@+id/ivAboutGithub"
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:src="@drawable/ic_about_github"
-                                android:contentDescription="GitHub" />
-
-                            <TextView
-                                android:id="@+id/tvAboutGithub"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginLeft="12dp"
-                                android:layout_weight="1"
-                                android:text="GitHub"
-                                android:textColor="#111113"
-                                android:textSize="14.5sp" />
-
-                            <TextView
-                                android:id="@+id/tvAboutGithubArrow"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="›"
-                                android:textColor="#A1A1AA"
-                                android:textSize="18sp" />
-                        </LinearLayout>
-
-                        <View
-                            android:id="@+id/divAbout3"
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:background="#F1F5F9" />
-
-                        <LinearLayout
-                            android:id="@+id/itemAboutCoolapk"
-                            android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <ImageView
-                                android:id="@+id/ivAboutCoolapk"
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:src="@drawable/ic_about_coolapk"
-                                android:contentDescription="酷安" />
-
-                            <TextView
-                                android:id="@+id/tvAboutCoolapk"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginLeft="12dp"
-                                android:layout_weight="1"
-                                android:text="酷安"
-                                android:textColor="#111113"
-                                android:textSize="14.5sp" />
-
-                            <TextView
-                                android:id="@+id/tvAboutCoolapkArrow"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="›"
-                                android:textColor="#A1A1AA"
-                                android:textSize="18sp" />
-                        </LinearLayout>
-                    </LinearLayout>
+                        android:layout_marginLeft="12dp"
+                        android:text="›"
+                        android:textColor="#A1A1AA"
+                        android:textSize="24sp" />
                 </LinearLayout>
 
                 <TextView
@@ -891,7 +827,7 @@
                     android:layout_marginTop="16dp"
                     android:layout_marginBottom="4dp"
                     android:gravity="center"
-                    android:text="轻渡 LiteFerry v5.0.0 · 本地直传 · 零云端"
+                    android:text="轻渡 LiteFerry v6.1.1"
                     android:textColor="#A1A1AA"
                     android:textSize="11.5sp" />
 
@@ -963,7 +899,7 @@
                 android:paddingRight="10dp"
                 android:paddingTop="4dp"
                 android:paddingBottom="4dp"
-                android:text="v5.0.0"
+                android:text="v6.1.1"
                 android:textColor="#2563EB"
                 android:textSize="12sp"
                 android:textStyle="bold" />

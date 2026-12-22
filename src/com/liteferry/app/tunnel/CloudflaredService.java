@@ -8,6 +8,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import com.liteferry.app.plugin.PluginEventBus;
+import org.json.JSONObject;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
@@ -454,6 +456,7 @@ public class CloudflaredService extends Service {
 
                     if (assignedPort != null && !assignedPort.isEmpty()) {
                         LIVE_URLS.put(ruleKey, assignedPort);
+                        emitTunnelState(true, assignedPort);
                         String prefix = "ftp".equalsIgnoreCase(proto) ? "ftp://" : "";
                         String display = prefix + serverDisplayHost + ":" + assignedPort;
                         broadcastUrl(ruleKey, assignedPort);
@@ -685,6 +688,7 @@ public class CloudflaredService extends Service {
                             if (!"api".equals(sub) && !"www".equals(sub) && !"update".equals(sub)) {
                                 String pubUrl = m.group(0);
                                 LIVE_URLS.put(tag, pubUrl);
+                                emitTunnelState(true, pubUrl);
                                 broadcastUrl(tag, pubUrl);
                                 broadcastLog("[" + tag + "] 公网地址已就绪: " + pubUrl);
                                 updateNotification("已就绪 " + LIVE_URLS.size() + " 条公网隧道");
@@ -876,6 +880,7 @@ public class CloudflaredService extends Service {
 
     @Override
     public void onDestroy() {
+        emitTunnelState(false, "");
         stopAllProcesses(true);
         super.onDestroy();
     }
@@ -883,5 +888,16 @@ public class CloudflaredService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    private static void emitTunnelState(boolean running, String url) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("engine", "nat_tunnel");
+            payload.put("running", running);
+            payload.put("mode", getRunningMode());
+            if (url != null && !url.isEmpty()) payload.put("url", url);
+            PluginEventBus.getInstance().emit("engine.state_changed", "nat_tunnel", payload);
+        } catch (Throwable ignored) {}
     }
 }

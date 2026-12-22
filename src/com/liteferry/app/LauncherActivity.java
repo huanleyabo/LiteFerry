@@ -8,6 +8,11 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import com.liteferry.app.plugin.LiteFerryPlugin;
+import com.liteferry.app.plugin.PluginCardSpec;
+import com.liteferry.app.plugin.PluginCenterActivity;
+import com.liteferry.app.plugin.PluginManager;
+import android.net.Uri;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Outline;
@@ -63,14 +68,9 @@ public class LauncherActivity extends Activity {
 
     private View launcherHeader, divOverview, divTheme;
     private ScrollView launcherScroll;
-    private LinearLayout cardTransfer, cardNas, cardTunnel, cardOverview, cardAbout, cardThemeStudio;
-    private LinearLayout rowAboutList;
-    private View itemAboutBilibili, itemAboutDouyin, itemAboutGithub, itemAboutCoolapk;
-    private View divAbout1, divAbout2, divAbout3;
-    private ImageView ivAboutBilibili, ivAboutDouyin, ivAboutGithub, ivAboutCoolapk;
-    private TextView tvAboutCardTitle, tvAboutCardBadge, tvLauncherFooter;
-    private TextView tvAboutBilibili, tvAboutDouyin, tvAboutGithub, tvAboutCoolapk;
-    private TextView tvAboutBiliArrow, tvAboutDouyinArrow, tvAboutGithubArrow, tvAboutCoolapkArrow;
+    private LinearLayout cardTransfer, cardNas, cardTunnel, cardOverview, cardPlugins, cardAbout, cardThemeStudio, containerBuiltInPlugins, containerExternalPlugins;
+    private TextView tvPluginCardTitle, tvPluginCardDesc, tvPluginCardBadge, tvPluginCardArrow;
+    private TextView tvAboutCardTitle, tvAboutCardDesc, tvAboutCardArrow, tvLauncherFooter;
     private LiquidGlassView launcherTopGlassBar;
     private View glassTransferCta, glassNasCta, glassTunnelCta, glassThemeCta;
     private LiquidGlassHost glassHost;
@@ -111,6 +111,7 @@ public class LauncherActivity extends Activity {
         motionController.attachCard3DGlassTilt(cardNas, false);
         motionController.attachCard3DGlassTilt(cardTunnel, true);
         motionController.attachCard3DGlassTilt(cardOverview, false);
+        motionController.attachCard3DGlassTilt(cardPlugins, false);
         motionController.attachCard3DGlassTilt(cardAbout, false);
         motionController.attachCtaMotion(glassTransferCta, btnTransferCta, cardTransfer);
         motionController.attachCtaMotion(glassNasCta, btnNasCta, cardNas);
@@ -119,6 +120,7 @@ public class LauncherActivity extends Activity {
 
         View.OnClickListener openTransfer = v -> {
             try {
+                PredictiveBackHelper.captureLauncherBackdrop(this);
                 startActivity(new Intent(this, MainActivity.class));
                 overridePendingTransition(R.anim.page_enter, R.anim.page_exit);
             } catch (Throwable t) {
@@ -126,11 +128,13 @@ public class LauncherActivity extends Activity {
             }
         };
         View.OnClickListener openNas = v -> {
-            startActivity(new Intent(this, NasActivity.class));
+            PredictiveBackHelper.captureLauncherBackdrop(this);
+                startActivity(new Intent(this, NasActivity.class));
             overridePendingTransition(R.anim.page_enter, R.anim.page_exit);
         };
         View.OnClickListener openTunnel = v -> {
-            startActivity(new Intent(this, TunnelActivity.class));
+            PredictiveBackHelper.captureLauncherBackdrop(this);
+                startActivity(new Intent(this, TunnelActivity.class));
             overridePendingTransition(R.anim.page_enter, R.anim.page_exit);
         };
         if (glassTransferCta != null) glassTransferCta.setOnClickListener(openTransfer);
@@ -142,6 +146,7 @@ public class LauncherActivity extends Activity {
         if (glassThemeCta != null) glassThemeCta.setOnClickListener(v -> showThemeStudioSheet());
         if (btnThemeStudio != null) btnThemeStudio.setOnClickListener(v -> showThemeStudioSheet());
         setupGlobalKeepAlive();
+        setupPluginCenterCard();
         setupAboutCard();
 
         // 状态标签独立点击：中心微光闪烁 + 弹性回弹（不误触跳转）
@@ -154,6 +159,9 @@ public class LauncherActivity extends Activity {
 
         applyTheme();
         skipNextResumeThemeApply = true;
+        if (getIntent() != null && getIntent().getData() != null) {
+            PluginManager.getInstance(this).handleDeepLink(this, getIntent().getData());
+        }
 
         // 开屏视图按需懒加载，播完即销毁并释放图标位图与 AGSL 着色器内存
 
@@ -230,159 +238,514 @@ public class LauncherActivity extends Activity {
         divOverview = findViewById(R.id.divLauncherOverview);
         tvLauncherKeepAlive = findViewById(R.id.tvLauncherKeepAlive);
 
+        containerBuiltInPlugins = findViewById(R.id.containerBuiltInPlugins);
+        containerExternalPlugins = findViewById(R.id.containerExternalPlugins);
+        cardPlugins = findViewById(R.id.cardLauncherPlugins);
+        tvPluginCardTitle = findViewById(R.id.tvPluginCardTitle);
+        tvPluginCardDesc = findViewById(R.id.tvPluginCardDesc);
+        tvPluginCardBadge = findViewById(R.id.tvPluginCardBadge);
+        tvPluginCardArrow = findViewById(R.id.tvPluginCardArrow);
         cardAbout = findViewById(R.id.cardLauncherAbout);
-        rowAboutList = findViewById(R.id.rowAboutList);
         tvAboutCardTitle = findViewById(R.id.tvAboutCardTitle);
-        tvAboutCardBadge = findViewById(R.id.tvAboutCardBadge);
+        tvAboutCardDesc = findViewById(R.id.tvAboutCardDesc);
+        tvAboutCardArrow = findViewById(R.id.tvAboutCardArrow);
         tvLauncherFooter = findViewById(R.id.tvLauncherFooter);
-        itemAboutBilibili = findViewById(R.id.itemAboutBilibili);
-        itemAboutDouyin = findViewById(R.id.itemAboutDouyin);
-        itemAboutGithub = findViewById(R.id.itemAboutGithub);
-        itemAboutCoolapk = findViewById(R.id.itemAboutCoolapk);
-        divAbout1 = findViewById(R.id.divAbout1);
-        divAbout2 = findViewById(R.id.divAbout2);
-        divAbout3 = findViewById(R.id.divAbout3);
-        ivAboutBilibili = findViewById(R.id.ivAboutBilibili);
-        ivAboutDouyin = findViewById(R.id.ivAboutDouyin);
-        ivAboutGithub = findViewById(R.id.ivAboutGithub);
-        ivAboutCoolapk = findViewById(R.id.ivAboutCoolapk);
-        tvAboutBilibili = findViewById(R.id.tvAboutBilibili);
-        tvAboutDouyin = findViewById(R.id.tvAboutDouyin);
-        tvAboutGithub = findViewById(R.id.tvAboutGithub);
-        tvAboutCoolapk = findViewById(R.id.tvAboutCoolapk);
-        tvAboutBiliArrow = findViewById(R.id.tvAboutBiliArrow);
-        tvAboutDouyinArrow = findViewById(R.id.tvAboutDouyinArrow);
-        tvAboutGithubArrow = findViewById(R.id.tvAboutGithubArrow);
-        tvAboutCoolapkArrow = findViewById(R.id.tvAboutCoolapkArrow);
     }
 
-    private void setupAboutCard() {
-        String verName = "5.0.0";
-        try {
-            verName = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-        } catch (Throwable ignored) {}
-        if (tvVer != null) tvVer.setText("v" + verName);
-        if (tvAboutCardBadge != null) tvAboutCardBadge.setText("v" + verName);
-        if (tvLauncherFooter != null) {
-            tvLauncherFooter.setText("轻渡 LiteFerry v" + verName + " · Apache-2.0 开源协议");
-            tvLauncherFooter.setClickable(true);
-            tvLauncherFooter.setOnClickListener(v -> showOpenSourceNoticeDialog());
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getData() != null) {
+            PluginManager.getInstance(this).handleDeepLink(this, intent.getData());
         }
-        if (tvAboutCardBadge != null) {
-            tvAboutCardBadge.setClickable(true);
-            tvAboutCardBadge.setOnClickListener(v -> showOpenSourceNoticeDialog());
-        }
+    }
 
-        bindAboutLinkTag(itemAboutBilibili, "https://bili2233.cn/Z1LTrYV", "哔哩哔哩主页链接");
-        bindAboutLinkTag(itemAboutGithub, "https://github.com/huanleyabo/LiteFerry", "GitHub 仓库链接");
-        bindAboutLinkTag(itemAboutCoolapk, "https://www.coolapk.com/u/41711326", "酷安主页链接");
-
-        if (itemAboutDouyin != null) {
-            attachTactilePress(itemAboutDouyin, 0.98f);
-            itemAboutDouyin.setOnClickListener(v -> {
+    private void setupPluginCenterCard() {
+        if (cardPlugins != null) {
+            cardPlugins.setClickable(true);
+            cardPlugins.setOnClickListener(v -> {
                 try { v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); } catch (Throwable ignored) {}
-                copyAboutText("抖音号", "32456818383");
+                PredictiveBackHelper.captureLauncherBackdrop(this);
+                startActivity(new Intent(this, PluginCenterActivity.class));
+                overridePendingTransition(R.anim.page_enter, R.anim.page_exit);
             });
         }
     }
 
-    private void bindAboutLinkTag(View tag, final String url, final String label) {
-        if (tag == null) return;
-        attachTactilePress(tag, 0.98f);
-        tag.setOnClickListener(v -> {
-            if (v.getBackground() instanceof LiquidGlassButtonDrawable) {
-                ((LiquidGlassButtonDrawable) v.getBackground()).triggerFlash();
-            }
-            try { v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); } catch (Throwable ignored) {}
-            try {
-                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                startActivity(i);
-            } catch (Throwable t) {
-                copyAboutText(label, url);
-            }
-        });
-        tag.setOnLongClickListener(v -> {
-            copyAboutText(label, url);
-            return true;
-        });
-    }
+    private void applyPluginCustomizationsAndRender(ThemeManager.Palette p, float radius, boolean elev, boolean compact, float dp) {
+        PluginManager pm = PluginManager.getInstance(this);
+        PluginCardSpec specTransfer = pm.getCardSpecFor(PluginManager.ID_FAST_TRANSFER);
+        PluginCardSpec specNas = pm.getCardSpecFor(PluginManager.ID_POCKET_NAS);
+        PluginCardSpec specTunnel = pm.getCardSpecFor(PluginManager.ID_NAT_TUNNEL);
 
-    private void copyAboutText(String label, String text) {
-        try {
-            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) {
-                cm.setPrimaryClip(ClipData.newPlainText(label, text));
-                Toast.makeText(this, "已复制" + label + "：" + text, Toast.LENGTH_SHORT).show();
-            }
-        } catch (Throwable ignored) {}
-    }
-
-    private void showOpenSourceNoticeDialog() {
-        ThemeManager.Palette p = ThemeManager.getPalette(this);
-        float dp = getResources().getDisplayMetrics().density;
-        Dialog dlg = new Dialog(this);
-        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
-
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (20 * dp);
-        box.setPadding(pad, pad, pad, pad);
-        box.setBackground(ThemeManager.makeRoundedBg(this, p.card, p.cardBorder, 20f, 1));
-
-        TextView title = new TextView(this);
-        title.setText("开源协议与第三方声明");
-        title.setTextSize(16.5f);
-        title.setTypeface(null, Typeface.BOLD);
-        title.setTextColor(p.textPrimary);
-        box.addView(title);
-
-        ScrollView sv = new ScrollView(this);
-        LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) (300 * dp));
-        svLp.topMargin = (int) (12 * dp);
-        sv.setLayoutParams(svLp);
-
-        TextView body = new TextView(this);
-        body.setTextSize(12.5f);
-        body.setLineSpacing(0f, 1.35f);
-        body.setTextColor(p.textSecondary);
-        body.setText(
-                "一、开源许可（Apache License 2.0）\n"
-                + "轻渡（LiteFerry）Copyright 2026 huanleyabo（欢乐鸭脖），基于 Apache-2.0 协议开源发布。\n"
-                + "本软件按“现状（AS IS）”提供，不附带任何明示或暗示的担保；使用本软件传输或暴露外网服务时，请遵守当地法律法规并妥善保管访问凭证。\n\n"
-                + "二、第三方开源组件归属（NOTICE）\n"
-                + "• Apache MINA SSHD / MINA Core — Apache License 2.0 (The Apache Software Foundation)\n"
-                + "• SLF4J — MIT License (QOS.ch)\n"
-                + "• cloudflared — Apache License 2.0 (Cloudflare, Inc.)\n"
-                + "• bore — MIT License (Eric Zhang)\n"
-                + "• Mozilla CA Certificate Store — MPL-2.0 (Mozilla Foundation)\n\n"
-                + "三、商标与品牌免责声明\n"
-                + "应用内提及或链接的哔哩哔哩、抖音、GitHub、酷安、Cloudflare 等名称及标识均归各自权利人所有，仅作页面链接与协议标识用途，本软件与上述品牌无官方隶属关系。"
-        );
-        sv.addView(body);
-        box.addView(sv);
-
-        TextView closeBtn = new TextView(this);
-        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) (42 * dp));
-        btnLp.topMargin = (int) (14 * dp);
-        closeBtn.setLayoutParams(btnLp);
-        closeBtn.setGravity(Gravity.CENTER);
-        closeBtn.setText("我知道了");
-        closeBtn.setTextSize(14f);
-        closeBtn.setTypeface(null, Typeface.BOLD);
-        closeBtn.setTextColor(p.textPrimary);
-        closeBtn.setBackground(ThemeManager.makeSecondaryPillBg(this, p, 999f));
-        closeBtn.setOnClickListener(v -> dlg.dismiss());
-        box.addView(closeBtn);
-
-        dlg.setContentView(box);
-        if (dlg.getWindow() != null) {
-            dlg.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int w = (int) (getResources().getDisplayMetrics().widthPixels * 0.88f);
-            dlg.getWindow().setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT);
+        // 仅在用户主动自定义了某张内置卡片时才覆盖样式，未自定义时 100% 保持原生主题效果零干扰
+        if (pm.hasCustomCardOverrides(PluginManager.ID_FAST_TRANSFER)) {
+            applyBuiltInCardVisual(cardTransfer, tvTransferTitle, tvTransferDesc, rowTransferTags, glassTransferCta, btnTransferCta,
+                    specTransfer, p, elev, dp, MainActivity.class);
+        } else if (cardTransfer != null) {
+            cardTransfer.setVisibility(View.VISIBLE);
+            if (rowTransferTags != null) rowTransferTags.setVisibility(View.VISIBLE);
+            if (glassTransferCta != null) glassTransferCta.setVisibility(View.VISIBLE);
+            if (tvTransferTitle != null) tvTransferTitle.setTextSize(22f);
+            cardTransfer.setClickable(false);
         }
-        dlg.show();
+
+        if (pm.hasCustomCardOverrides(PluginManager.ID_POCKET_NAS)) {
+            applyBuiltInCardVisual(cardNas, tvNasTitle, tvNasDesc, rowNasTags, glassNasCta, btnNasCta,
+                    specNas, p, elev, dp, NasActivity.class);
+        } else if (cardNas != null) {
+            cardNas.setVisibility(View.VISIBLE);
+            if (rowNasTags != null) rowNasTags.setVisibility(View.VISIBLE);
+            if (glassNasCta != null) glassNasCta.setVisibility(View.VISIBLE);
+            if (tvNasTitle != null) tvNasTitle.setTextSize(22f);
+            cardNas.setClickable(false);
+        }
+
+        if (pm.hasCustomCardOverrides(PluginManager.ID_NAT_TUNNEL)) {
+            applyBuiltInCardVisual(cardTunnel, tvTunnelTitle, tvTunnelDesc, rowTunnelTags, glassTunnelCta, btnTunnelCta,
+                    specTunnel, p, elev, dp, TunnelActivity.class);
+        } else if (cardTunnel != null) {
+            cardTunnel.setVisibility(View.VISIBLE);
+            if (rowTunnelTags != null) rowTunnelTags.setVisibility(View.VISIBLE);
+            if (glassTunnelCta != null) glassTunnelCta.setVisibility(View.VISIBLE);
+            if (tvTunnelTitle != null) tvTunnelTitle.setTextSize(21f);
+            cardTunnel.setClickable(false);
+        }
+
+        boolean anyCustomBuiltInLayout = (specTransfer.span == PluginCardSpec.Span.SPAN_1X1)
+                || (specNas.span == PluginCardSpec.Span.SPAN_1X1)
+                || (specTunnel.span == PluginCardSpec.Span.SPAN_1X1)
+                || (containerBuiltInPlugins != null && containerBuiltInPlugins.getChildCount() != 3);
+        if (anyCustomBuiltInLayout) {
+            relayoutBuiltInPluginCards(
+                    new LinearLayout[]{cardTransfer, cardNas, cardTunnel},
+                    new PluginCardSpec[]{specTransfer, specNas, specTunnel},
+                    dp);
+        }
+
+        java.util.List<LiteFerryPlugin> externals = pm.getExternalPlugins();
+        if (tvPluginCardBadge != null) {
+            tvPluginCardBadge.setText(externals.isEmpty() ? "3 内置" : ("3 内置 · " + externals.size() + " 扩展"));
+        }
+        if (cardPlugins != null) {
+            int padH = (int) ((compact ? 18 : 22) * dp);
+            int padV = (int) ((compact ? 15 : 18) * dp);
+            cardPlugins.setPadding(padH, padV, padH, padV);
+            cardPlugins.setElevation(elev ? 1.5f * dp : 0f);
+            ThemeManager.applySoftShadowTint(cardPlugins, p.isDark);
+            cardPlugins.setBackground(ThemeManager.makeRoundedBg(this, p.card, p.cardBorder, radius, 1));
+            if (tvPluginCardTitle != null) tvPluginCardTitle.setTextColor(p.textPrimary);
+            if (tvPluginCardDesc != null) tvPluginCardDesc.setTextColor(p.textSecondary);
+            if (tvPluginCardBadge != null) {
+                int softBg = Color.argb(p.isDark ? 48 : 24, Color.red(p.accent), Color.green(p.accent), Color.blue(p.accent));
+                tvPluginCardBadge.setBackground(ThemeManager.makeRoundedBg(this, softBg, 0, 999f, 0));
+                tvPluginCardBadge.setTextColor(p.accent);
+            }
+            if (tvPluginCardArrow != null) {
+                int arrowColor = Color.argb(p.isDark ? 130 : 150, Color.red(p.textSecondary), Color.green(p.textSecondary), Color.blue(p.textSecondary));
+                tvPluginCardArrow.setTextColor(arrowColor);
+            }
+        }
+        renderExternalPluginCards(externals, pm, p, radius, elev, dp);
+    }
+
+    private void relayoutBuiltInPluginCards(LinearLayout[] cards, PluginCardSpec[] specs, float dp) {
+        if (containerBuiltInPlugins == null) return;
+        for (LinearLayout c : cards) {
+            if (c != null && c.getParent() instanceof ViewGroup) {
+                ((ViewGroup) c.getParent()).removeView(c);
+            }
+        }
+        containerBuiltInPlugins.removeAllViews();
+
+        java.util.List<Integer> visIdx = new java.util.ArrayList<>();
+        for (int i = 0; i < cards.length; i++) {
+            if (cards[i] != null && specs[i] != null && specs[i].visible) {
+                cards[i].setVisibility(View.VISIBLE);
+                visIdx.add(i);
+            } else if (cards[i] != null) {
+                cards[i].setVisibility(View.GONE);
+            }
+        }
+
+        int pos = 0;
+        while (pos < visIdx.size()) {
+            int idx = visIdx.get(pos);
+            LinearLayout card = cards[idx];
+            PluginCardSpec spec = specs[idx];
+            if (spec.span == PluginCardSpec.Span.SPAN_1X1) {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setClipChildren(false);
+                row.setClipToPadding(false);
+                LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rLp.bottomMargin = (int) (14 * dp);
+                row.setLayoutParams(rLp);
+
+                LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+                card.setLayoutParams(leftLp);
+                row.addView(card);
+
+                View gap = new View(this);
+                gap.setLayoutParams(new LinearLayout.LayoutParams((int) (12 * dp), 1));
+                row.addView(gap);
+
+                if (pos + 1 < visIdx.size() && specs[visIdx.get(pos + 1)].span == PluginCardSpec.Span.SPAN_1X1) {
+                    LinearLayout rightCard = cards[visIdx.get(pos + 1)];
+                    rightCard.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                    row.addView(rightCard);
+                    pos += 2;
+                } else {
+                    View emptyHalf = new View(this);
+                    emptyHalf.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+                    row.addView(emptyHalf);
+                    pos += 1;
+                }
+                containerBuiltInPlugins.addView(row);
+            } else {
+                LinearLayout.LayoutParams fullLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                fullLp.bottomMargin = (int) (16 * dp);
+                card.setLayoutParams(fullLp);
+                containerBuiltInPlugins.addView(card);
+                pos += 1;
+            }
+        }
+    }
+
+    private void applyBuiltInCardVisual(LinearLayout card, TextView title, TextView desc,
+                                        LinearLayout tagsRow, View ctaWrap, TextView ctaBtn,
+                                        PluginCardSpec spec, ThemeManager.Palette p, boolean elev, float dp,
+                                        final Class<?> targetActivity) {
+        if (card == null || spec == null) return;
+        card.setVisibility(spec.visible ? View.VISIBLE : View.GONE);
+        if (!spec.visible) return;
+
+        boolean isSquare = spec.span == PluginCardSpec.Span.SPAN_1X1;
+        boolean isCompactRow = spec.span == PluginCardSpec.Span.SPAN_2X1;
+        int pad = (int) ((isSquare ? 15 : (isCompactRow ? 18 : 22)) * dp);
+        card.setPadding(pad, pad, pad, pad);
+        card.setElevation(elev ? (spec.surfaceStyle == PluginCardSpec.SurfaceStyle.DARK_HERO ? 3f : 2f) * dp : 0f);
+        ThemeManager.applySoftShadowTint(card, p.isDark);
+
+        int effAccent = spec.accentColor != 0 ? spec.accentColor : p.accent;
+        float r = spec.cornerRadiusDp;
+        boolean darkSurface = spec.surfaceStyle == PluginCardSpec.SurfaceStyle.DARK_HERO;
+
+        if (spec.surfaceStyle == PluginCardSpec.SurfaceStyle.DARK_HERO) {
+            card.setBackground(ThemeManager.makeRoundedBg(this, p.heroBg, p.isDark ? p.cardBorder : 0, r, p.isDark ? 1 : 0));
+        } else if (spec.surfaceStyle == PluginCardSpec.SurfaceStyle.LIQUID_GLASS) {
+            int gBg = p.isDark ? Color.argb(178, 30, 36, 48) : Color.argb(215, 255, 255, 255);
+            int gStroke = Color.argb(p.isDark ? 105 : 185, 255, 255, 255);
+            card.setBackground(ThemeManager.makeRoundedBg(this, gBg, gStroke, r, 1));
+        } else if (spec.surfaceStyle == PluginCardSpec.SurfaceStyle.ACCENT_TINT) {
+            int tBg = Color.argb(p.isDark ? 52 : 24, Color.red(effAccent), Color.green(effAccent), Color.blue(effAccent));
+            int tStroke = Color.argb(p.isDark ? 115 : 88, Color.red(effAccent), Color.green(effAccent), Color.blue(effAccent));
+            card.setBackground(ThemeManager.makeRoundedBg(this, tBg, tStroke, r, 1));
+        } else {
+            card.setBackground(ThemeManager.makeRoundedBg(this, p.card, p.cardBorder, r, 1));
+        }
+
+        if (title != null) {
+            title.setTextColor(darkSurface ? p.heroText : p.textPrimary);
+            title.setTextSize(isSquare ? 16.5f : 21.5f);
+        }
+        if (desc != null) {
+            desc.setTextColor(darkSurface ? p.heroSub : p.textSecondary);
+            desc.setMaxLines(isSquare ? 2 : (isCompactRow ? 2 : 5));
+        }
+        if (tagsRow != null) {
+            tagsRow.setVisibility((isSquare || isCompactRow) ? View.GONE : View.VISIBLE);
+            styleTagRow(tagsRow, darkSurface ? p.heroChipBg : p.pillBg, darkSurface ? 0xFFE4E4E7 : p.textPrimary);
+        }
+        if (ctaWrap != null && ctaBtn != null) {
+            ctaWrap.setVisibility(isSquare ? View.GONE : View.VISIBLE);
+            if (darkSurface) {
+                ctaWrap.setBackground(ThemeManager.makeRoundedBg(this, Color.WHITE, 0, 999f, 0));
+                ctaBtn.setTextColor(0xFF111113);
+            } else {
+                ctaWrap.setBackground(ThemeManager.makePrimaryPillBg(this, effAccent, 999f));
+                ctaBtn.setTextColor(effAccent == 0xFFE4E4E7 ? 0xFF111113 : Color.WHITE);
+            }
+        }
+        // 1x1 隐藏底部 CTA 时，允许直接点击卡片本体进入
+        card.setClickable(isSquare);
+        if (isSquare && targetActivity != null) {
+            card.setOnClickListener(v -> {
+                PredictiveBackHelper.captureLauncherBackdrop(this);
+                startActivity(new Intent(this, targetActivity));
+                overridePendingTransition(R.anim.page_enter, R.anim.page_exit);
+            });
+        } else {
+            card.setOnClickListener(null);
+        }
+    }
+
+    private void renderExternalPluginCards(java.util.List<LiteFerryPlugin> externals, PluginManager pm,
+                                           ThemeManager.Palette p, float radius, boolean elev, float dp) {
+        if (containerExternalPlugins == null) return;
+        containerExternalPlugins.setClipChildren(false);
+        containerExternalPlugins.setClipToPadding(false);
+        containerExternalPlugins.removeAllViews();
+        java.util.List<LiteFerryPlugin> visibleList = new java.util.ArrayList<>();
+        for (LiteFerryPlugin ep : externals) {
+            if (ep.cardSpec != null && ep.cardSpec.visible) visibleList.add(ep);
+        }
+        java.util.List<PluginManager.DeclaredSlotEntry> quickSlots = pm.getDeclaredSlots("launcher.quick_bar");
+        if (visibleList.isEmpty() && quickSlots.isEmpty()) {
+            containerExternalPlugins.setVisibility(View.GONE);
+            return;
+        }
+        containerExternalPlugins.setVisibility(View.VISIBLE);
+
+        // v7.0 声明式首页 UI 槽位（launcher.quick_bar）
+        if (!quickSlots.isEmpty()) {
+            android.widget.HorizontalScrollView hsv = new android.widget.HorizontalScrollView(this);
+            hsv.setHorizontalScrollBarEnabled(false);
+            hsv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            hsv.setClipChildren(false);
+            hsv.setClipToPadding(false);
+            LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hLp.bottomMargin = (int) (12 * dp);
+            hsv.setLayoutParams(hLp);
+
+            LinearLayout strip = new LinearLayout(this);
+            strip.setOrientation(LinearLayout.HORIZONTAL);
+            strip.setGravity(Gravity.CENTER_VERTICAL);
+            for (int si = 0; si < quickSlots.size(); si++) {
+                final PluginManager.DeclaredSlotEntry entry = quickSlots.get(si);
+                int slotAccent = entry.plugin.cardSpec != null && entry.plugin.cardSpec.accentColor != 0
+                        ? entry.plugin.cardSpec.accentColor : p.accent;
+                LinearLayout pill = new LinearLayout(this);
+                pill.setOrientation(LinearLayout.HORIZONTAL);
+                pill.setGravity(Gravity.CENTER_VERTICAL);
+                pill.setPadding((int) (13 * dp), (int) (8 * dp), (int) (13 * dp), (int) (8 * dp));
+                pill.setBackground(ThemeManager.makeRoundedBg(this, p.card, p.cardBorder, 999f, 1));
+                pill.setElevation(elev ? 1.2f * dp : 0f);
+                ThemeManager.applySoftShadowTint(pill, p.isDark);
+                LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (si > 0) pLp.leftMargin = (int) (8 * dp);
+                pill.setLayoutParams(pLp);
+
+                View dot = new View(this);
+                dot.setBackground(ThemeManager.makeRoundedBg(this, slotAccent, 0, 999f, 0));
+                LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams((int) (7 * dp), (int) (7 * dp));
+                dotLp.rightMargin = (int) (7 * dp);
+                dot.setLayoutParams(dotLp);
+                pill.addView(dot);
+
+                TextView tvLabel = new TextView(this);
+                tvLabel.setText(entry.slot.label);
+                tvLabel.setTextSize(12.5f);
+                tvLabel.setTypeface(null, Typeface.BOLD);
+                tvLabel.setTextColor(p.textPrimary);
+                pill.addView(tvLabel);
+
+                if (entry.slot.badge != null && !entry.slot.badge.isEmpty()) {
+                    TextView tvB = new TextView(this);
+                    tvB.setText(entry.slot.badge);
+                    tvB.setTextSize(10f);
+                    tvB.setTypeface(null, Typeface.BOLD);
+                    tvB.setTextColor(slotAccent);
+                    int bBg = Color.argb(p.isDark ? 45 : 22, Color.red(slotAccent), Color.green(slotAccent), Color.blue(slotAccent));
+                    tvB.setBackground(ThemeManager.makeRoundedBg(this, bBg, 0, 999f, 0));
+                    tvB.setPadding((int) (6 * dp), (int) (2 * dp), (int) (6 * dp), (int) (2 * dp));
+                    LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    bLp.leftMargin = (int) (7 * dp);
+                    tvB.setLayoutParams(bLp);
+                    pill.addView(tvB);
+                }
+
+                pill.setClickable(true);
+                pill.setOnClickListener(v -> {
+                    try { v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); } catch (Throwable ignored) {}
+                    pm.launchPlugin(LauncherActivity.this, entry.plugin, entry.slot.action);
+                });
+                strip.addView(pill);
+            }
+            hsv.addView(strip);
+            containerExternalPlugins.addView(hsv);
+        }
+        int i = 0;
+        while (i < visibleList.size()) {
+            LiteFerryPlugin cur = visibleList.get(i);
+            if (cur.cardSpec.span == PluginCardSpec.Span.SPAN_1X1) {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setClipChildren(false);
+                row.setClipToPadding(false);
+                LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rLp.bottomMargin = (int) (14 * dp);
+                row.setLayoutParams(rLp);
+
+                View left = buildExternalPluginCardView(cur, pm, p, elev, dp, true);
+                left.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                row.addView(left);
+
+                View gap = new View(this);
+                gap.setLayoutParams(new LinearLayout.LayoutParams((int) (12 * dp), 1));
+                row.addView(gap);
+
+                if (i + 1 < visibleList.size() && visibleList.get(i + 1).cardSpec.span == PluginCardSpec.Span.SPAN_1X1) {
+                    View right = buildExternalPluginCardView(visibleList.get(i + 1), pm, p, elev, dp, true);
+                    right.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                    row.addView(right);
+                    i += 2;
+                } else {
+                    View placeholder = new View(this);
+                    placeholder.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+                    row.addView(placeholder);
+                    i += 1;
+                }
+                containerExternalPlugins.addView(row);
+            } else {
+                View card = buildExternalPluginCardView(cur, pm, p, elev, dp, false);
+                LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                cLp.bottomMargin = (int) (16 * dp);
+                card.setLayoutParams(cLp);
+                containerExternalPlugins.addView(card);
+                i += 1;
+            }
+        }
+    }
+
+    private View buildExternalPluginCardView(final LiteFerryPlugin plugin, final PluginManager pm,
+                                             ThemeManager.Palette p, boolean elev, float dp, boolean compactSquare) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setClipChildren(false);
+        card.setClipToPadding(false);
+        int pad = (int) ((compactSquare ? 15 : 20) * dp);
+        card.setPadding(pad, pad, pad, pad);
+        card.setElevation(elev ? 2.5f * dp : 0f);
+        ThemeManager.applySoftShadowTint(card, p.isDark);
+
+        int accent = plugin.cardSpec.accentColor != 0 ? plugin.cardSpec.accentColor : p.accent;
+        float r = plugin.cardSpec.cornerRadiusDp;
+        boolean darkSurface = plugin.cardSpec.surfaceStyle == PluginCardSpec.SurfaceStyle.DARK_HERO;
+
+        if (darkSurface) {
+            card.setBackground(ThemeManager.makeRoundedBg(this, p.heroBg, p.isDark ? p.cardBorder : 0, r, p.isDark ? 1 : 0));
+        } else if (plugin.cardSpec.surfaceStyle == PluginCardSpec.SurfaceStyle.LIQUID_GLASS) {
+            int bg = p.isDark ? Color.argb(178, 30, 36, 48) : Color.argb(215, 255, 255, 255);
+            card.setBackground(ThemeManager.makeRoundedBg(this, bg, Color.argb(p.isDark ? 105 : 185, 255, 255, 255), r, 1));
+        } else if (plugin.cardSpec.surfaceStyle == PluginCardSpec.SurfaceStyle.ACCENT_TINT) {
+            int bg = Color.argb(p.isDark ? 52 : 24, Color.red(accent), Color.green(accent), Color.blue(accent));
+            int border = Color.argb(p.isDark ? 115 : 88, Color.red(accent), Color.green(accent), Color.blue(accent));
+            card.setBackground(ThemeManager.makeRoundedBg(this, bg, border, r, 1));
+        } else {
+            card.setBackground(ThemeManager.makeRoundedBg(this, p.card, p.cardBorder, r, 1));
+        }
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        TextView tvTitle = new TextView(this);
+        tvTitle.setText(plugin.name);
+        tvTitle.setTextSize(compactSquare ? 16f : 19.5f);
+        tvTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        tvTitle.setTextColor(darkSurface ? p.heroText : p.textPrimary);
+        tvTitle.setSingleLine(true);
+        tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        header.addView(tvTitle);
+
+        if (!compactSquare) {
+            TextView tvBadge = new TextView(this);
+            tvBadge.setText(plugin.cardSpec.badge != null && !plugin.cardSpec.badge.isEmpty() ? plugin.cardSpec.badge : "扩展插件");
+            tvBadge.setTextSize(11.5f);
+            tvBadge.setTypeface(null, android.graphics.Typeface.BOLD);
+            tvBadge.setTextColor(darkSurface ? 0xFFE4E4E7 : accent);
+            tvBadge.setPadding((int) (10 * dp), (int) (3.5f * dp), (int) (10 * dp), (int) (3.5f * dp));
+            int pillBg = darkSurface ? p.heroChipBg : Color.argb(p.isDark ? 45 : 24, Color.red(accent), Color.green(accent), Color.blue(accent));
+            tvBadge.setBackground(ThemeManager.makeRoundedBg(this, pillBg, 0, 999f, 0));
+            header.addView(tvBadge);
+        }
+        card.addView(header);
+
+        TextView tvDesc = new TextView(this);
+        tvDesc.setText(plugin.summary);
+        tvDesc.setTextSize(compactSquare ? 12f : 13f);
+        tvDesc.setTextColor(darkSurface ? p.heroSub : p.textSecondary);
+        tvDesc.setLineSpacing(3f, 1f);
+        tvDesc.setMaxLines(compactSquare ? 2 : (plugin.cardSpec.span == PluginCardSpec.Span.SPAN_2X2 ? 4 : 2));
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dLp.topMargin = (int) (8 * dp);
+        tvDesc.setLayoutParams(dLp);
+        card.addView(tvDesc);
+
+        // 与原生核心卡片完全一致的 3D 液态玻璃倾斜 + 棱边高光 + 弹簧回弹动效
+        if (motionController != null) {
+            motionController.attachCard3DGlassTilt(card, darkSurface);
+        }
+
+        if (!compactSquare && plugin.cardSpec.span == PluginCardSpec.Span.SPAN_2X2) {
+            FrameLayout ctaWrap = new FrameLayout(this);
+            LinearLayout.LayoutParams ctaLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, (int) (46 * dp));
+            ctaLp.topMargin = (int) (16 * dp);
+            ctaWrap.setLayoutParams(ctaLp);
+            ctaWrap.setClickable(true);
+            ctaWrap.setFocusable(true);
+
+            TextView cta = new TextView(this);
+            cta.setText("进入 " + plugin.name + "  →");
+            cta.setTextSize(14f);
+            cta.setTypeface(null, android.graphics.Typeface.BOLD);
+            cta.setGravity(android.view.Gravity.CENTER);
+            cta.setLayoutParams(new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if (darkSurface) {
+                ctaWrap.setBackground(ThemeManager.makeRoundedBg(this, Color.WHITE, 0, 999f, 0));
+                cta.setTextColor(0xFF111113);
+            } else {
+                ctaWrap.setBackground(ThemeManager.makePrimaryPillBg(this, accent, 999f));
+                cta.setTextColor(accent == 0xFFE4E4E7 ? 0xFF111113 : Color.WHITE);
+            }
+            ctaWrap.addView(cta);
+            card.addView(ctaWrap);
+
+            if (motionController != null) {
+                motionController.attachCtaMotion(ctaWrap, cta, card);
+            }
+            View.OnClickListener openExt = v -> pm.launchPlugin(LauncherActivity.this, plugin);
+            ctaWrap.setOnClickListener(openExt);
+            cta.setOnClickListener(openExt);
+        } else {
+            card.setClickable(true);
+            card.setOnClickListener(v -> pm.launchPlugin(LauncherActivity.this, plugin));
+        }
+        return card;
+    }
+
+    private void setupAboutCard() {
+        String verName = "6.1.1";
+        try {
+            verName = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Throwable ignored) {}
+        if (tvVer != null) tvVer.setText("v" + verName);
+        if (tvLauncherFooter != null) {
+            tvLauncherFooter.setText("轻渡 LiteFerry v" + verName);
+            tvLauncherFooter.setClickable(false);
+            tvLauncherFooter.setOnClickListener(null);
+        }
+        if (cardAbout != null) {
+            attachTactilePress(cardAbout, 0.985f);
+            cardAbout.setOnClickListener(v -> {
+                try { v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); } catch (Throwable ignored) {}
+                PredictiveBackHelper.captureLauncherBackdrop(this);
+                startActivity(new Intent(this, AboutActivity.class));
+                overridePendingTransition(R.anim.page_enter, R.anim.page_exit);
+            });
+        }
     }
 
     private void setupBadgeQuickToggle() {
@@ -441,9 +804,9 @@ public class LauncherActivity extends Activity {
 
     private void playCardEntranceStagger() {
         if (motionController == null || ThemeManager.isLegacyLowPowerDevice(this)) return;
-        View[] cards = {cardTransfer, cardNas, cardTunnel, cardOverview, cardAbout};
-        View[] subTags = {rowTransferTags, rowNasTags, rowTunnelTags, null, null};
-        View[] subCtas = {glassTransferCta, glassNasCta, glassTunnelCta, glassThemeCta, null};
+        View[] cards = {cardTransfer, cardNas, cardTunnel, cardOverview, cardPlugins, cardAbout};
+        View[] subTags = {rowTransferTags, rowNasTags, rowTunnelTags, null};
+        View[] subCtas = {glassTransferCta, glassNasCta, glassTunnelCta, glassThemeCta};
         motionController.prepareForEntrance(
                 launcherTopGlassBar, ivLauncherLogo, tvBrand, tvVer,
                 launcherHeader, tvHeroTitle, tvSubtitle,
@@ -573,40 +936,26 @@ public class LauncherActivity extends Activity {
             btnThemeStudio.setTextColor(p.accent == 0xFFE4E4E7 ? 0xFF111113 : Color.WHITE);
         }
 
-        // Card 5: 软件信息（四格三横杆列表 + 图标）
+        // 独立「关于」卡片（顶层卡片风格，与系统与外观卡片一致）
         if (cardAbout != null) {
-            cardAbout.setPadding(cardPad, cardPad, cardPad, (int) (cardPad * 0.65f));
+            int aboutPadH = (int) ((compact ? 18 : 22) * dp);
+            int aboutPadV = (int) ((compact ? 15 : 18) * dp);
+            cardAbout.setPadding(aboutPadH, aboutPadV, aboutPadH, aboutPadV);
             cardAbout.setElevation(elev ? 1.5f * dp : 0f);
             ThemeManager.applySoftShadowTint(cardAbout, p.isDark);
             cardAbout.setBackground(ThemeManager.makeRoundedBg(this, p.card, p.cardBorder, radius, 1));
             if (tvAboutCardTitle != null) tvAboutCardTitle.setTextColor(p.textPrimary);
-            if (tvAboutCardBadge != null) {
-                tvAboutCardBadge.setBackground(new LiquidGlassButtonDrawable(
-                        this, LiquidGlassButtonDrawable.Style.SECONDARY, p.accent, p.isDark, 999f));
-                tvAboutCardBadge.setTextColor(p.textSecondary);
-            }
-            View[] aboutDivs = {divAbout1, divAbout2, divAbout3};
-            for (View d : aboutDivs) {
-                if (d != null) d.setBackgroundColor(p.cardBorder);
-            }
-            ImageView[] aboutIcons = {ivAboutBilibili, ivAboutDouyin, ivAboutGithub, ivAboutCoolapk};
-            for (ImageView iv : aboutIcons) {
-                if (iv != null) iv.setColorFilter(p.textPrimary);
-            }
-            TextView[] aboutLabels = {tvAboutBilibili, tvAboutDouyin, tvAboutGithub, tvAboutCoolapk};
-            for (TextView t : aboutLabels) {
-                if (t != null) t.setTextColor(p.textPrimary);
-            }
-            int arrowColor = Color.argb(p.isDark ? 120 : 140, Color.red(p.textSecondary), Color.green(p.textSecondary), Color.blue(p.textSecondary));
-            TextView[] aboutArrows = {tvAboutBiliArrow, tvAboutDouyinArrow, tvAboutGithubArrow, tvAboutCoolapkArrow};
-            for (TextView a : aboutArrows) {
-                if (a != null) a.setTextColor(arrowColor);
+            if (tvAboutCardDesc != null) tvAboutCardDesc.setTextColor(p.textSecondary);
+            if (tvAboutCardArrow != null) {
+                int arrowColor = Color.argb(p.isDark ? 130 : 150, Color.red(p.textSecondary), Color.green(p.textSecondary), Color.blue(p.textSecondary));
+                tvAboutCardArrow.setTextColor(arrowColor);
             }
         }
         if (tvLauncherFooter != null) {
             int footerGray = Color.argb(p.isDark ? 128 : 148, Color.red(p.textSecondary), Color.green(p.textSecondary), Color.blue(p.textSecondary));
             tvLauncherFooter.setTextColor(footerGray);
         }
+        applyPluginCustomizationsAndRender(p, radius, elev, compact, dp);
 
         if (motionController != null) {
             motionController.updateCardTheme(cardTransfer, true, p.accent);
@@ -614,7 +963,7 @@ public class LauncherActivity extends Activity {
             motionController.updateCardTheme(cardTunnel, true, p.accent);
             motionController.updateCardTheme(cardOverview, p.isDark, p.accent);
             motionController.updateCardTheme(cardAbout, p.isDark, p.accent);
-        }
+            }
         if (glassHost != null) glassHost.applyThemeToControls();
         refreshOverview();
     }
@@ -1664,8 +2013,8 @@ public class LauncherActivity extends Activity {
         liquidSplashView.applyTheme(p);
 
         View[] cards = {cardTransfer, cardNas, cardTunnel, cardOverview, cardAbout};
-        View[] subTags = {rowTransferTags, rowNasTags, rowTunnelTags, null, null};
-        View[] subCtas = {glassTransferCta, glassNasCta, glassTunnelCta, glassThemeCta, null};
+        View[] subTags = {rowTransferTags, rowNasTags, rowTunnelTags, null};
+        View[] subCtas = {glassTransferCta, glassNasCta, glassTunnelCta, glassThemeCta};
         if (motionController != null) {
             motionController.prepareForEntrance(
                     launcherTopGlassBar, ivLauncherLogo, tvBrand, tvVer,

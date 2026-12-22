@@ -655,20 +655,20 @@ public class LiquidGlassView extends FrameLayout {
             // 晶透内凹液体玻璃模式（收紧模糊与折射边缘带，高透中心 + 利落边缘折射）
             switch (preset) {
                 case DROPLET:
-                    blurDp = 0.35f; refractDp = 42f; bevelDp = 16f; dispVal = 0.14f; satVal = 1.36f;
+                    blurDp = 0.72f; refractDp = 42f; bevelDp = 16f; dispVal = 0.14f; satVal = 1.36f;
                     tintVal = 0.024f; centerMagVal = 0.030f; rimSoftDp = 1.3f; reflVal = 0.56f;
                     break;
                 case BUTTON:
-                    blurDp = 0.45f; refractDp = 34f; bevelDp = 14f; dispVal = 0.10f; satVal = 1.32f;
+                    blurDp = 0.85f; refractDp = 34f; bevelDp = 14f; dispVal = 0.10f; satVal = 1.32f;
                     tintVal = 0.042f; centerMagVal = 0.020f; rimSoftDp = 1.3f; reflVal = 0.48f;
                     break;
                 case PANEL:
-                    blurDp = 0.70f; refractDp = 22f; bevelDp = 12f; dispVal = 0.05f; satVal = 1.26f;
+                    blurDp = 1.20f; refractDp = 22f; bevelDp = 12f; dispVal = 0.05f; satVal = 1.26f;
                     tintVal = 0.065f; centerMagVal = 0.012f; rimSoftDp = 1.1f; reflVal = 0.40f;
                     break;
                 case NAV_BAR:
                 default:
-                    blurDp = 0.38f; refractDp = 34f; bevelDp = 13f; dispVal = 0.11f; satVal = 1.32f;
+                    blurDp = 0.90f; refractDp = 34f; bevelDp = 13f; dispVal = 0.11f; satVal = 1.32f;
                     tintVal = 0.036f; centerMagVal = 0.020f; rimSoftDp = 1.2f; reflVal = 0.48f;
                     break;
             }

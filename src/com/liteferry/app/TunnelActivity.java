@@ -212,6 +212,7 @@ public class TunnelActivity extends Activity {
             btnBack.setOnClickListener(v -> PredictiveBackHelper.finishWithPop(this));
         }
         backHelper = new PredictiveBackHelper(this, () -> true);
+        backHelper.syncSystemBackIntercept(false, this::onBackPressed);
         if (false) {
         }
 
@@ -224,6 +225,11 @@ public class TunnelActivity extends Activity {
         navSettings.setOnClickListener(tabClick);
         if (navGlassBar != null) {
             navGlassBar.setOnTabDragSelectListener(idx -> switchTab(idx, true));
+        }
+
+        int pluginPort = getIntent() != null ? getIntent().getIntExtra("plugin_target_port", 0) : 0;
+        if (pluginPort > 0 && pluginPort <= 65535) {
+            addQuickTarget("http://127.0.0.1:" + pluginPort);
         }
 
         // Tab 0 buttons
@@ -317,11 +323,13 @@ public class TunnelActivity extends Activity {
 
     private void updateTabColors() {
         ThemeManager.Palette p = ThemeManager.getPalette(this);
+        int idleColor = Color.argb(214, Color.red(p.textPrimary), Color.green(p.textPrimary), Color.blue(p.textPrimary));
         TextView[] tabs = {navHttp, navTcp, navSettings};
         for (int i = 0; i < tabs.length; i++) {
             if (tabs[i] == null) continue;
-            tabs[i].setTextColor(i == currentTab ? p.accent : p.textSecondary);
-            tabs[i].setTypeface(null, i == currentTab ? Typeface.BOLD : Typeface.NORMAL);
+            boolean active = (i == currentTab);
+            tabs[i].setTextColor(active ? p.accent : idleColor);
+            tabs[i].setTypeface(null, Typeface.BOLD);
         }
     }
 
@@ -1080,6 +1088,12 @@ public class TunnelActivity extends Activity {
         saveState();
         if (glassHost != null) glassHost.onPause();
         try { unregisterReceiver(tunnelReceiver); } catch (Throwable ignored) {}
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        PredictiveBackHelper.finishWithPop(this);
     }
 
     @Override

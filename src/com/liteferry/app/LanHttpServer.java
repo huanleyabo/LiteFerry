@@ -7,6 +7,9 @@ import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.webkit.MimeTypeMap;
+import com.liteferry.app.plugin.PluginEventBus;
+import com.liteferry.app.plugin.PluginHttpRouter;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.BufferedInputStream;
@@ -123,6 +126,7 @@ public class LanHttpServer {
         }, "LanHttpPresenceReaper");
         reaperThread.setDaemon(true);
         reaperThread.start();
+        emitEvent("engine.state_changed", "fast_transfer", new String[]{"engine", "fast_transfer", "running", "true", "port", String.valueOf(port)});
     }
 
     public void stop() {
@@ -134,6 +138,7 @@ public class LanHttpServer {
         workerPool.shutdownNow();
         activeTabs.clear();
         lastReportedOnline = 0;
+        emitEvent("engine.state_changed", "fast_transfer", new String[]{"engine", "fast_transfer", "running", "false", "port", String.valueOf(port)});
     }
 
     public int getOnlineCount() {
@@ -156,6 +161,7 @@ public class LanHttpServer {
         if (count != lastReportedOnline) {
             lastReportedOnline = count;
             if (onStateChanged != null) onStateChanged.run();
+            emitEvent("client.online_changed", "fast_transfer", new String[]{"onlineCount", String.valueOf(count)});
         }
     }
 
@@ -307,6 +313,7 @@ public class LanHttpServer {
                                 body.optString("content", ""),
                                 reqCid, ownerLabelFromId(reqCid));
                         if (onStateChanged != null) onStateChanged.run();
+                        emitEvent("note.updated", "fast_transfer", new String[]{"title", body.optString("title", ""), "owner", ownerLabelFromId(reqCid)});
                         JSONObject resp = new JSONObject();
                         resp.put("ok", true);
                         resp.put("items", st.items);
@@ -368,6 +375,16 @@ public class LanHttpServer {
                         handleUnzip(input, output, headers, allowGzip, keepAlive);
                     } else if ("POST".equals(method) && "/api/edit-text".equals(path)) {
                         handleEditText(input, output, headers, allowGzip, keepAlive);
+                    } else if ("GET".equals(method) && "/api/plugins".equals(path)) {
+                        PluginHttpRouter.HttpResponse pr = PluginHttpRouter.handlePluginList(appContext, port);
+                        sendBytes(output, pr.status, pr.statusText, pr.contentType, pr.body, false, keepAlive);
+                    } else if (path.startsWith("/p/")) {
+                        String bodyText = "";
+                        if ("POST".equals(method) || "PUT".equals(method)) {
+                            bodyText = readRawBodyString(input, headers);
+                        }
+                        PluginHttpRouter.HttpResponse pr = PluginHttpRouter.handlePluginRoute(appContext, method, path, bodyText, port, getOnlineCount());
+                        sendBytes(output, pr.status, pr.statusText, pr.contentType, pr.body, false, keepAlive);
                     } else {
                         sendJson(output, 404, new JSONObject().put("error", "接口不存在"), allowGzip, keepAlive);
                     }
@@ -497,6 +514,7 @@ public class LanHttpServer {
         configStore.setFileOwner(uploadedRel, upCid, ownerLabelFromId(upCid));
         mirrorToPublicDownloads(destFile);
         if (onStateChanged != null) onStateChanged.run();
+        emitEvent("transfer.uploaded", "fast_transfer", new String[]{"name", destFile.getName(), "relPath", uploadedRel, "size", String.valueOf(destFile.length()), "owner", ownerLabelFromId(upCid)});
 
         JSONObject resp = new JSONObject();
         resp.put("message", "上传成功");
@@ -586,6 +604,7 @@ public class LanHttpServer {
             }
         }
         output.flush();
+        emitEvent("transfer.downloaded", "fast_transfer", new String[]{"name", target.getName(), "relPath", relPath, "size", String.valueOf(length), "inline", String.valueOf(inline)});
     }
 
     private void handleMkdir(InputStream input, OutputStream output, Map<String, String> headers, boolean allowGzip, boolean keepAlive) throws Exception {
@@ -640,6 +659,7 @@ public class LanHttpServer {
         if (deleteRecursively(target)) {
             configStore.removeFileOwner(targetRel);
             if (onStateChanged != null) onStateChanged.run();
+            emitEvent("transfer.deleted", "fast_transfer", new String[]{"relPath", targetRel});
             sendJson(output, 200, new JSONObject().put("message", "删除成功"), allowGzip, keepAlive);
         } else {
             sendJson(output, 500, new JSONObject().put("error", "删除失败"), allowGzip, keepAlive);
@@ -685,6 +705,7 @@ public class LanHttpServer {
         if (src.renameTo(dst)) {
             configStore.moveFileOwner(toRelativePosix(baseDir.getCanonicalPath(), src.getCanonicalPath()), toRelativePosix(baseDir.getCanonicalPath(), dst.getCanonicalPath()));
             if (onStateChanged != null) onStateChanged.run();
+            emitEvent("transfer.renamed", "fast_transfer", new String[]{"from", relPath, "to", newName});
             sendJson(output, 200, new JSONObject().put("ok", true).put("name", newName), allowGzip, keepAlive);
         } else {
             sendJson(output, 500, new JSONObject().put("error", "重命名失败"), allowGzip, keepAlive);
@@ -966,5 +987,30 @@ public class LanHttpServer {
         try {
             configStore.saveFileToDownloadDir(srcFile, guessMimeType(srcFile.getName()));
         } catch (Exception ignored) {}
+    }
+
+    private String readRawBodyString(InputStream input, Map<String, String> headers) throws IOException {
+        String clStr = headers.get("content-length");
+        if (clStr == null) return "";
+        int len = Integer.parseInt(clStr.trim());
+        if (len <= 0 || len > 512 * 1024) return "";
+        byte[] buf = new byte[len];
+        int read = 0;
+        while (read < len) {
+            int n = input.read(buf, read, len - read);
+            if (n < 0) break;
+            read += n;
+        }
+        return new String(buf, 0, read, StandardCharsets.UTF_8);
+    }
+
+    private static void emitEvent(String name, String source, String[] kv) {
+        try {
+            JSONObject p = new JSONObject();
+            for (int i = 0; i + 1 < kv.length; i += 2) {
+                p.put(kv[i], kv[i + 1]);
+            }
+            PluginEventBus.getInstance().emit(name, source, p);
+        } catch (Throwable ignored) {}
     }
 }

@@ -1,6 +1,10 @@
 -dontobfuscate
 -dontoptimize
 -ignorewarnings
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
 -keep class com.liteferry.app.** { *; }
 -keep class org.apache.sshd.common.cipher.** { *; }
 -keep class org.apache.sshd.common.kex.** { *; }

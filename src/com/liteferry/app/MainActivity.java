@@ -189,6 +189,7 @@ public class MainActivity extends Activity {
             btnBackHome.setOnClickListener(v -> PredictiveBackHelper.finishWithPop(this));
         }
         backHelper = new PredictiveBackHelper(this, () -> !isMultiSelectMode && (currentBrowseRelPath == null || currentBrowseRelPath.isEmpty()));
+        syncMainBackIntercept();
         if (ivQrCode != null) {
             ivQrCode.setOnClickListener(v -> {
                 if (lastQrContent != null && !lastQrContent.isEmpty()) {
@@ -446,21 +447,18 @@ public class MainActivity extends Activity {
     private void updateMainTabColors(int idx) {
         ThemeManager.Palette p = ThemeManager.getPalette(this);
         int activeColor = p.accent;
-        int idleColor = p.textSecondary;
-        TextView tTransfer = findViewById(R.id.navTabTransfer);
-        TextView tNotes = findViewById(R.id.navTabNotes);
-        TextView tSettings = findViewById(R.id.navTabSettings);
-        if (tTransfer != null) {
-            tTransfer.setTextColor(idx == 0 ? activeColor : idleColor);
-            tTransfer.setTypeface(null, idx == 0 ? Typeface.BOLD : Typeface.NORMAL);
-        }
-        if (tNotes != null) {
-            tNotes.setTextColor(idx == 1 ? activeColor : idleColor);
-            tNotes.setTypeface(null, idx == 1 ? Typeface.BOLD : Typeface.NORMAL);
-        }
-        if (tSettings != null) {
-            tSettings.setTextColor(idx == 2 ? activeColor : idleColor);
-            tSettings.setTypeface(null, idx == 2 ? Typeface.BOLD : Typeface.NORMAL);
+        int idleColor = Color.argb(214, Color.red(p.textPrimary), Color.green(p.textPrimary), Color.blue(p.textPrimary));
+        TextView[] tabs = {
+                findViewById(R.id.navTabTransfer),
+                findViewById(R.id.navTabNotes),
+                findViewById(R.id.navTabSettings)
+        };
+        for (int i = 0; i < tabs.length; i++) {
+            TextView tv = tabs[i];
+            if (tv == null) continue;
+            boolean active = (i == idx);
+            tv.setTextColor(active ? activeColor : idleColor);
+            tv.setTypeface(null, Typeface.BOLD);
         }
     }
 
@@ -1993,7 +1991,7 @@ public class MainActivity extends Activity {
             navigateUpFolder();
             return;
         }
-        super.onBackPressed();
+        PredictiveBackHelper.finishWithPop(this);
     }
 
     private void showCreateFolderDialog(final File targetDir, final Runnable onCreated) {

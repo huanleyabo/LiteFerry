@@ -44,7 +44,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * 轻渡 NAS v5.0.0 全能扩展引擎（纯 Java 零依赖）：
+ * 轻渡 NAS v5.0.3 全能扩展引擎（纯 Java 零依赖）：
  * 1. 相册中心 + 极速缩略图 LRU 缓存（图片 + 视频首帧）
  * 2. 影音中心 + M3U 播放列表导出
  * 3. 离线下载中心（多线程 HTTP/HTTPS 后台下载、实时速度/进度、取消）
@@ -358,7 +358,7 @@ public final class NasFeatureEngine {
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(30000);
             conn.setInstanceFollowRedirects(true);
-            conn.setRequestProperty("User-Agent", "LiteFerry-NAS/5.0.0");
+            conn.setRequestProperty("User-Agent", "LiteFerry-NAS/5.0.3");
 
             int code = conn.getResponseCode();
             if (code >= 400) {

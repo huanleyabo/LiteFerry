@@ -637,17 +637,21 @@ a.btn.danger:hover, button.btn.danger:hover { background: var(--danger-soft); bo
       <span class="chip" onclick="setFilter('vid',this)">视频</span>
       <span class="chip" onclick="setFilter('aud',this)">音频</span>
       <span class="chip" onclick="setFilter('doc',this)">文档</span>
+      <button class="btn sec" id="btnSelectAll" onclick="toggleSelectAll()" style="padding:4px 10px;font-size:12px;margin-left:4px">全选</button>
     </div>
   </div>
 
   <div class="batch-bar" id="batchBar">
     <span id="batchCount" style="font-weight:600">已选 0 项</span>
-    <div style="display:flex;gap:6px">
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn sec" id="btnBatchSelAll" onclick="toggleSelectAll()">全选</button>
+      <button class="btn sec" onclick="invertSel()">反选</button>
+      <button class="btn" onclick="batchDownload()">批量下载</button>
+      <button class="btn" onclick="batchZip()">打包 ZIP</button>
       <button class="btn sec" onclick="batchMoveOrCopy(false)">移动</button>
       <button class="btn sec" onclick="batchMoveOrCopy(true)">复制</button>
       <button class="btn sec" onclick="batchShareFirst()">外链分享</button>
       <button class="btn sec" onclick="batchUnzipFirst()">解压 ZIP</button>
-      <button class="btn" onclick="batchZip()">打包 ZIP</button>
       <button class="btn danger" id="btnBatchDel" onclick="batchDelete()">移入回收站</button>
       <button class="btn sec" onclick="clearSel()">取消</button>
     </div>
@@ -768,6 +772,7 @@ function renderQuickDirs(dirs) {
     </button>`;
   }
   box.innerHTML = h;
+  updateBatch();
 }
 
 function syncNavActive() {
@@ -847,20 +852,99 @@ function renderCrumb(searchTitle) {
   c.innerHTML = h;
 }
 
+let lastSelIdx = -1;
+function getVisiblePaths() {
+  return currentItems.filter(matchFilter).map(it => currentIsSearch ? it.relPath : (curPath ? curPath + '/' + it.name : it.name));
+}
 function updateBatch() {
   const b = document.getElementById('batchBar');
   b.style.display = selected.size > 0 ? 'flex' : 'none';
   document.getElementById('batchCount').textContent = '已选 ' + selected.size + ' 项';
+  const vis = getVisiblePaths();
+  const allSel = vis.length > 0 && vis.every(p => selected.has(p));
+  const btn1 = document.getElementById('btnSelectAll');
+  const btn2 = document.getElementById('btnBatchSelAll');
+  if (btn1) btn1.textContent = allSel ? '取消全选' : '全选';
+  if (btn2) btn2.textContent = allSel ? '取消全选' : '全选';
 }
-function toggleSel(full, cb) {
-  if (cb.checked) selected.add(full); else selected.delete(full);
+function toggleSel(full, cb, ev) {
+  const vis = getVisiblePaths();
+  const idx = vis.indexOf(full);
+  if (ev && ev.shiftKey && lastSelIdx >= 0 && idx >= 0) {
+    const lo = Math.min(lastSelIdx, idx), hi = Math.max(lastSelIdx, idx);
+    for (let i = lo; i <= hi; i++) {
+      if (cb.checked) selected.add(vis[i]); else selected.delete(vis[i]);
+    }
+    syncSelCheckboxes();
+  } else {
+    if (cb.checked) selected.add(full); else selected.delete(full);
+  }
+  if (idx >= 0) lastSelIdx = idx;
   updateBatch();
+}
+function syncSelCheckboxes() {
+  document.querySelectorAll('.selbox').forEach(x => {
+    const p = x.getAttribute('data-path');
+    if (p !== null) x.checked = selected.has(p);
+  });
+}
+function toggleSelectAll() {
+  const vis = getVisiblePaths();
+  if (!vis.length) { toast('当前目录没有可选文件'); return; }
+  const allSel = vis.every(p => selected.has(p));
+  if (allSel) {
+    vis.forEach(p => selected.delete(p));
+  } else {
+    vis.forEach(p => selected.add(p));
+  }
+  syncSelCheckboxes();
+  updateBatch();
+}
+function invertSel() {
+  const vis = getVisiblePaths();
+  vis.forEach(p => { if (selected.has(p)) selected.delete(p); else selected.add(p); });
+  syncSelCheckboxes();
+  updateBatch();
+}
+function batchDownload() {
+  if (!selected.size) return;
+  const dirSet = new Set(currentItems.filter(it => it.isDir).map(it => currentIsSearch ? it.relPath : (curPath ? curPath + '/' + it.name : it.name)));
+  const files = [...selected].filter(p => !dirSet.has(p));
+  const hasDir = files.length < selected.size;
+  if (!files.length) {
+    toast('所选均为文件夹，已自动切换为打包 ZIP 下载');
+    batchZip();
+    return;
+  }
+  if (hasDir) toast('已开始下载 ' + files.length + ' 个文件（文件夹请使用“打包 ZIP”）');
+  else toast('已开始依次下载 ' + files.length + ' 个文件');
+  files.forEach((p, i) => {
+    setTimeout(() => {
+      const a = document.createElement('a');
+      a.href = '/download?path=' + encodeURIComponent(p);
+      a.download = p.split('/').pop() || 'file';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }, i * 320);
+  });
 }
 function clearSel() {
   selected.clear();
+  lastSelIdx = -1;
   document.querySelectorAll('.selbox').forEach(x => x.checked = false);
   updateBatch();
 }
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+    const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    const mod = document.getElementById('nasModuleView');
+    if (mod && mod.style.display !== 'none') return;
+    e.preventDefault();
+    toggleSelectAll();
+  }
+});
 
 async function loadDir(p) {
   const target = p || '';
@@ -923,7 +1007,7 @@ function renderItems() {
         ? `<img loading="lazy" src="/preview?path=${encodeURIComponent(full)}">`
         : `<span style="color:${it.isDir ? 'var(--folder)' : 'var(--muted)'}">${getSvgIcon(it)}</span>`;
       h += `<div class="g-card" onclick="${click}">
-        <input type="checkbox" class="selbox g-check" onclick="event.stopPropagation()" onchange="toggleSel('${jsEsc(full)}',this)" ${selected.has(full)?'checked':''}>
+        <input type="checkbox" class="selbox g-check" data-path="${esc(full)}" onclick="event.stopPropagation();toggleSel('${jsEsc(full)}',this,event)" ${selected.has(full)?'checked':''}>
         <div class="g-thumb">${thumb}</div>
         <div class="g-name" title="${esc(it.name)}">${esc(it.name)}</div>
         <div class="g-meta">${it.isDir ? '文件夹' : fmtSize(it.size)}</div>
@@ -939,7 +1023,7 @@ function renderItems() {
     const full = currentIsSearch ? it.relPath : (curPath ? curPath + '/' + it.name : it.name);
     const click = it.isDir ? `loadDir('${jsEsc(full)}')` : `openItem('${jsEsc(full)}','${jsEsc(it.name)}')`;
     h += `<div class="f-row">
-      <input type="checkbox" class="selbox" onchange="toggleSel('${jsEsc(full)}',this)" ${selected.has(full)?'checked':''}>
+      <input type="checkbox" class="selbox" data-path="${esc(full)}" onclick="toggleSel('${jsEsc(full)}',this,event)" ${selected.has(full)?'checked':''}>
       <div class="f-icon ${it.isDir ? 'dir' : ''}" onclick="${click}" style="cursor:pointer">${getSvgIcon(it)}</div>
       <div class="f-main" onclick="${click}">
         <div class="f-name">${esc(it.name)}</div>
@@ -961,8 +1045,7 @@ function openItem(full, name) {
     galleryIdx = galleryList.findIndex(x => x.full === full);
     showGalleryModal();
   } else if (isVid(name)) {
-    const url = '/preview?path=' + encodeURIComponent(full);
-    showModal(name, `<video src="${url}" controls autoplay></video>`, `<button class="btn sec" onclick="window.open('/download?path='+encodeURIComponent('${jsEsc(full)}'))">下载</button><button class="btn" onclick="closeModal()">关闭</button>`);
+    playVideoModal(full, name);
   } else if (isAud(name)) {
     const url = '/preview?path=' + encodeURIComponent(full);
     showModal(name, `<div style="padding:20px 0"><audio src="${url}" controls autoplay style="width:100%"></audio></div>`, `<button class="btn sec" onclick="window.open('/download?path='+encodeURIComponent('${jsEsc(full)}'))">下载</button><button class="btn" onclick="closeModal()">关闭</button>`);
@@ -1244,10 +1327,84 @@ async function renderMediaMod(mv) {
 
 function playVideoModal(path, name) {
   const u = '/preview?path=' + encodeURIComponent(path);
+  const absUrl = location.origin + u;
   const mb = document.getElementById('modalBox');
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const extAction = isAndroid
+    ? `location.href='intent://${location.host}${u}#Intent;scheme=${location.protocol.replace(':','')};action=android.intent.action.VIEW;type=video/*;end'`
+    : `window.open('/api/video/playlist.m3u?path='+encodeURIComponent('${jsEsc(path)}'))`;
   mb.innerHTML = `<div class="modal-head"><span class="modal-title">${esc(name)}</span><button class="btn sec" onclick="closeModal()">关闭</button></div>
-    <div class="modal-body"><video src="${u}" controls autoplay style="width:100%;max-height:70vh"></video></div>`;
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+      <div id="vidAudioWarn" style="display:none;padding:8px 12px;border-radius:10px;background:rgba(245,158,11,.14);color:#b45309;font-size:12px;line-height:1.5"></div>
+      <video id="nasVideoEl" src="${u}" controls autoplay crossorigin="anonymous" style="width:100%;max-height:66vh;background:#000;border-radius:10px"></video>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)">
+          <span>字幕:</span>
+          <select id="vidSubSel" style="padding:4px 8px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:12px">
+            <option value="">正在检测内挂/外挂字幕...</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn sec" onclick="${extAction}" title="支持 E-AC-3 / DTS / 全特效内挂字幕硬解">${isAndroid ? '外部播放器(MX/VLC)' : 'PotPlayer/VLC 播(M3U)'}</button>
+          <button class="btn sec" onclick="navigator.clipboard&&navigator.clipboard.writeText('${jsEsc(absUrl)}').then(()=>toast('已复制直链'))">复制直链</button>
+          <button class="btn sec" onclick="window.open('/download?path='+encodeURIComponent('${jsEsc(path)}'))">下载</button>
+        </div>
+      </div>
+    </div>`;
   document.getElementById('modal').classList.add('show');
+
+  fetch('/api/video/subtitles?path=' + encodeURIComponent(path))
+    .then(r => r.json())
+    .then(data => {
+      const sel = document.getElementById('vidSubSel');
+      const vid = document.getElementById('nasVideoEl');
+      const warn = document.getElementById('vidAudioWarn');
+      if (!sel || !vid) return;
+
+      const codecs = data.audioCodecs || [];
+      const badAudio = codecs.filter(c => /EAC3|AC3|DTS|TRUEHD|MLP/i.test(c));
+      if (badAudio.length && warn) {
+        warn.style.display = 'block';
+        warn.textContent = '检测到 ' + badAudio.join(' / ') + ' 音轨，浏览器原生内核通常不支持杜比/DTS 解码；若无声音请点下方「' + (isAndroid ? '外部播放器' : 'PotPlayer/VLC 播(M3U)') + '」直接硬解播放。';
+      }
+
+      const subs = data.subtitles || [];
+      if (!subs.length) {
+        sel.innerHTML = '<option value="">未检测到文本字幕</option>';
+        return;
+      }
+      let opts = '<option value="">关闭字幕</option>';
+      subs.forEach((s, idx) => {
+        const vttUrl = '/api/video/subtitle_vtt?path=' + encodeURIComponent(path)
+          + '&type=' + encodeURIComponent(s.type)
+          + (s.type === 'ext' ? '&file=' + encodeURIComponent(s.file) : '&track=' + s.track);
+        opts += `<option value="${esc(vttUrl)}"${idx === 0 ? ' selected' : ''}>${esc(s.label)}</option>`;
+      });
+      sel.innerHTML = opts;
+
+      function applySub(vttUrl) {
+        Array.from(vid.querySelectorAll('track')).forEach(t => t.remove());
+        if (!vttUrl) return;
+        const tr = document.createElement('track');
+        tr.kind = 'subtitles';
+        tr.label = '字幕';
+        tr.srclang = 'zh';
+        tr.src = vttUrl;
+        tr.default = true;
+        vid.appendChild(tr);
+        setTimeout(() => {
+          if (vid.textTracks && vid.textTracks.length) {
+            for (let i = 0; i < vid.textTracks.length; i++) vid.textTracks[i].mode = 'showing';
+          }
+        }, 120);
+      }
+      sel.onchange = () => applySub(sel.value);
+      applySub(sel.value);
+    })
+    .catch(() => {
+      const sel = document.getElementById('vidSubSel');
+      if (sel) sel.innerHTML = '<option value="">无可用字幕</option>';
+    });
 }
 
 function playMiniAudio(path, name) {

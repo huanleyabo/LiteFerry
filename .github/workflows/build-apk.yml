@@ -3,13 +3,9 @@ name: Build LiteFerry APK
 on:
   push:
     branches: [ "main", "master" ]
-    tags: [ "v*" ]
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch:
-
-permissions:
-  contents: write
 
 jobs:
   build:
@@ -24,24 +20,20 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Build & Sign APK (64-bit + 32-bit Legacy, CI verification)
+      - name: Build & Sign APK (64-bit + 32-bit, CI verification)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full
           chmod +x build_apk.sh
-          # 发布用的 APK 由正式密钥签名、随 Release 发布；CI 只用临时 keystore
-          # 做构建验证与产物存档，不参与 Release 附件。
+          # 发布用的 APK 由正式密钥签名；CI 只用临时 keystore 做构建验证与产物存档。
           keytool -genkeypair -keystore ci_ephemeral.jks -storepass ci_ephemeral \
             -keypass ci_ephemeral -alias ci -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=LiteFerry CI" >/dev/null 2>&1
           export KEYSTORE_PATH=ci_ephemeral.jks KEYSTORE_ALIAS=ci KEYSTORE_PASS=ci_ephemeral
           ./build_apk.sh 64
           ./build_apk.sh 32
-          mkdir -p ci-artifacts
-          mv LiteFerry_v5.0.0.apk ci-artifacts/LiteFerry_v5.0.0_64bit_ci.apk
-          mv LiteFerry_v5.0.0_Legacy_32bit.apk ci-artifacts/LiteFerry_v5.0.0_Legacy_32bit_ci.apk
 
-      - name: Upload build artifact (CI only)
+      - name: Upload APK artifact (CI only)
         uses: actions/upload-artifact@v4
         with:
           name: LiteFerry-CI-build-artifacts
-          path: ci-artifacts/*
+          path: LiteFerry_v7.1.1_*.apk

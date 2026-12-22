@@ -5,6 +5,8 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import com.liteferry.app.plugin.PluginEventBus;
+import org.json.JSONObject;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -364,7 +366,7 @@ public class NasService extends Service {
             }
             if (enSmb) {
                 try {
-                    smbServer = new Smb2NasServer(portSmb, rootDir, readOnly);
+                    smbServer = new Smb2NasServer(this, portSmb, rootDir, auth, user, pass, readOnly);
                     smbServer.start();
                     activeSmb = true;
                     activeSmbPort = portSmb;
@@ -382,6 +384,7 @@ public class NasService extends Service {
             }
 
             isRunning = true;
+            emitNasState(true);
             KeepAliveHelper.setNasWantRunningFlag(this, true);
             if (autoKa) {
                 new Thread(() -> {
@@ -429,5 +432,15 @@ public class NasService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    private static void emitNasState(boolean running) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("engine", "pocket_nas");
+            payload.put("running", running);
+            payload.put("httpPort", activePort);
+            PluginEventBus.getInstance().emit("engine.state_changed", "pocket_nas", payload);
+        } catch (Throwable ignored) {}
     }
 }

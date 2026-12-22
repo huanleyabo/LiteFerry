@@ -752,6 +752,81 @@ public class NasHttpServer {
             return;
         }
 
+        if ("/api/video/subtitles".equals(path) && "GET".equals(method)) {
+            File target = resolveSafe(relPath);
+            if (target == null || !target.isFile()) {
+                sendJson(out, 404, "{\"subtitles\":[],\"audioCodecs\":[]}");
+                return;
+            }
+            MkvSubtitleExtractor.MediaProbe probe = MkvSubtitleExtractor.probe(target);
+            StringBuilder sb = new StringBuilder("{\"subtitles\":[");
+            for (int i = 0; i < probe.subtitles.size(); i++) {
+                MkvSubtitleExtractor.SubTrack st = probe.subtitles.get(i);
+                if (i > 0) sb.append(',');
+                sb.append("{\"type\":").append(jsonStr(st.type))
+                  .append(",\"track\":").append(st.trackNumber)
+                  .append(",\"file\":").append(jsonStr(st.fileName))
+                  .append(",\"label\":").append(jsonStr(st.label))
+                  .append(",\"lang\":").append(jsonStr(st.lang))
+                  .append(",\"codec\":").append(jsonStr(st.codec))
+                  .append('}');
+            }
+            sb.append("],\"audioCodecs\":[");
+            for (int i = 0; i < probe.audioCodecs.size(); i++) {
+                if (i > 0) sb.append(',');
+                sb.append(jsonStr(probe.audioCodecs.get(i)));
+            }
+            sb.append("]}");
+            sendJson(out, 200, sb.toString());
+            return;
+        }
+
+        if ("/api/video/subtitle_vtt".equals(path) && "GET".equals(method)) {
+            File target = resolveSafe(relPath);
+            if (target == null || !target.isFile()) {
+                sendText(out, 404, "text/plain; charset=utf-8", "Not found");
+                return;
+            }
+            String subType = params.getOrDefault("type", "mkv");
+            try {
+                String vtt;
+                if ("ext".equals(subType)) {
+                    String fn = params.getOrDefault("file", "");
+                    File subF = new File(target.getParentFile(), new File(fn).getName());
+                    if (!subF.isFile()) { sendText(out, 404, "text/plain; charset=utf-8", "Subtitle not found"); return; }
+                    vtt = MkvSubtitleExtractor.convertExternalSubtitleToVtt(subF);
+                } else {
+                    int trk = Integer.parseInt(params.getOrDefault("track", "0"));
+                    vtt = MkvSubtitleExtractor.extractMkvTrackToVtt(target, trk);
+                }
+                sendText(out, 200, "text/vtt; charset=utf-8", vtt);
+            } catch (Throwable e) {
+                sendText(out, 500, "text/plain; charset=utf-8", "WEBVTT\n\n");
+            }
+            return;
+        }
+
+        if ("/api/video/playlist.m3u".equals(path) && "GET".equals(method)) {
+            File target = resolveSafe(relPath);
+            if (target == null || !target.isFile()) {
+                sendText(out, 404, "text/plain; charset=utf-8", "Not found");
+                return;
+            }
+            String hostHdr = headers.getOrDefault("host", currentLocalIp.get() + ":" + port);
+            String streamUrl = "http://" + hostHdr + "/preview?path=" + java.net.URLEncoder.encode(relPath, "UTF-8");
+            String m3u = "#EXTM3U\n#EXTINF:-1," + target.getName() + "\n" + streamUrl + "\n";
+            byte[] data = m3u.getBytes(StandardCharsets.UTF_8);
+            String hdr = "HTTP/1.1 200 OK\r\n"
+                    + "Content-Type: audio/x-mpegurl; charset=utf-8\r\n"
+                    + "Content-Disposition: attachment; filename=\"play.m3u\"\r\n"
+                    + "Content-Length: " + data.length + "\r\n"
+                    + "Connection: close\r\n\r\n";
+            out.write(hdr.getBytes(StandardCharsets.UTF_8));
+            out.write(data);
+            out.flush();
+            return;
+        }
+
         if ("/api/logs".equals(path) && "GET".equals(method)) {
             sendJson(out, 200, NasFeatureEngine.listAuditLogsJson());
             return;
@@ -1280,6 +1355,19 @@ public class NasHttpServer {
         if (lower.endsWith(".apk")) return "application/vnd.android.package-archive";
         if (lower.endsWith(".zip")) return "application/zip";
         return "application/octet-stream";
+    }
+
+    private void sendText(OutputStream out, int code, String contentType, String body) throws IOException {
+        byte[] data = (body == null ? "" : body).getBytes(StandardCharsets.UTF_8);
+        String statusText = code == 200 ? "OK" : (code == 404 ? "Not Found" : "Error");
+        String hdr = "HTTP/1.1 " + code + " " + statusText + "\r\n"
+                + "Content-Type: " + contentType + "\r\n"
+                + "Access-Control-Allow-Origin: *\r\n"
+                + "Content-Length: " + data.length + "\r\n"
+                + "Connection: close\r\n\r\n";
+        out.write(hdr.getBytes(StandardCharsets.UTF_8));
+        out.write(data);
+        out.flush();
     }
 
     private String buildWebUiHtml() {

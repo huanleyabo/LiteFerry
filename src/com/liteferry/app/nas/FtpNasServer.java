@@ -242,6 +242,12 @@ public class FtpNasServer {
                         break;
                     case "CWD": {
                         String next = normalizePath(cwd, arg);
+                        NasMountManager.ResolvedTarget rt = resolveMountTarget(next, false);
+                        if (rt != null && (rt.isVirtualRoot || (rt.mergedDirs != null && !rt.mergedDirs.isEmpty()))) {
+                            cwd = next;
+                            send(writer, "250 Directory changed to " + cwd);
+                            break;
+                        }
                         File dir = resolveSafe(next);
                         if (dir != null && dir.exists() && dir.isDirectory()) {
                             cwd = next;
@@ -311,14 +317,16 @@ public class FtpNasServer {
                             break;
                         }
                         String targetPath = (arg.isEmpty() || arg.startsWith("-")) ? cwd : normalizePath(cwd, arg);
+                        NasMountManager.ResolvedTarget lrt = resolveMountTarget(targetPath, false);
                         File dir = resolveSafe(targetPath);
-                        if (dir == null || !dir.exists()) {
+                        boolean isVirtual = (lrt != null && (lrt.isVirtualRoot || (lrt.mergedDirs != null && !lrt.mergedDirs.isEmpty())));
+                        if (!isVirtual && (dir == null || !dir.exists())) {
                             send(writer, "550 Not found");
                             break;
                         }
                         send(writer, "150 Opening data connection");
                         try (Socket data = pasvSocket.accept(); OutputStream dos = data.getOutputStream()) {
-                            File[] list = dir.isDirectory() ? dir.listFiles() : new File[]{dir};
+                            File[] list = listDirEntries(targetPath, dir);
                             if (list != null) {
                                 Arrays.sort(list, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
                                 StringBuilder sb = new StringBuilder();
@@ -500,16 +508,82 @@ public class FtpNasServer {
         return sb.length() == 0 ? "/" : sb.toString();
     }
 
+    private NasMountManager.ResolvedTarget resolveMountTarget(String ftpPath, boolean forWrite) {
+        String rel = ftpPath.startsWith("/") ? ftpPath.substring(1) : ftpPath;
+        if (appContext != null) {
+            return NasMountManager.resolve(appContext, rootDir, readOnly, NasMountManager.PROTO_FTP, getLocalIp(), rel, forWrite);
+        }
+        return null;
+    }
+
     private File resolveSafe(String ftpPath) {
         try {
+            NasMountManager.ResolvedTarget rt = resolveMountTarget(ftpPath, false);
+            if (rt != null) {
+                if (rt.file != null) return rt.file;
+                if (rt.mergedDirs != null && !rt.mergedDirs.isEmpty()) return rt.mergedDirs.get(0);
+            }
             String rel = ftpPath.startsWith("/") ? ftpPath.substring(1) : ftpPath;
             File target = rel.isEmpty() ? rootDir : new File(rootDir, rel);
             String rootCan = rootDir.getCanonicalPath();
             String tarCan = target.getCanonicalPath();
             if (tarCan.equals(rootCan) || tarCan.startsWith(rootCan + File.separator)) return target;
+            // Allow valid subpaths under /storage (where symlinks like self/primary canonicalize to /storage/emulated/0)
+            String rootAbs = rootDir.getAbsolutePath();
+            String tarAbs = target.getAbsolutePath();
+            if (tarAbs.equals(rootAbs) || tarAbs.startsWith(rootAbs + File.separator)) return target;
         } catch (IOException ignored) {
         }
         return null;
+    }
+
+    private File[] listDirEntries(String ftpPath, File fallbackDir) {
+        NasMountManager.ResolvedTarget rt = resolveMountTarget(ftpPath, false);
+        if (rt != null) {
+            if (rt.isVirtualRoot && rt.rootMounts != null && !rt.rootMounts.isEmpty()) {
+                java.util.List<File> virtualEntries = new java.util.ArrayList<>();
+                for (NasMountManager.MountRule mr : rt.rootMounts) {
+                    virtualEntries.add(new File(rootDir, mr.alias) {
+                        @Override public boolean isDirectory() { return true; }
+                        @Override public boolean exists() { return true; }
+                        @Override public long lastModified() { return System.currentTimeMillis(); }
+                        @Override public long length() { return 0L; }
+                    });
+                }
+                return virtualEntries.toArray(new File[0]);
+            }
+            if (rt.mergedDirs != null && rt.mergedDirs.size() > 1) {
+                java.util.List<File> merged = NasMountManager.listMergedFiles(rt.mergedDirs);
+                return merged.toArray(new File[0]);
+            }
+        }
+        if (fallbackDir == null) return new File[0];
+        File[] list = fallbackDir.isDirectory() ? fallbackDir.listFiles() : new File[]{fallbackDir};
+        if ((list == null || list.length == 0) && "/storage".equals(fallbackDir.getAbsolutePath())) {
+            // Fallback for Android 11+ SELinux where /storage.listFiles() may be restricted
+            java.util.List<File> vols = new java.util.ArrayList<>();
+            File emu = new File("/storage/emulated");
+            if (emu.exists()) vols.add(emu);
+            if (appContext != null) {
+                File[] extDirs = appContext.getExternalFilesDirs(null);
+                if (extDirs != null) {
+                    for (File ed : extDirs) {
+                        if (ed == null) continue;
+                        String p = ed.getAbsolutePath();
+                        int idx = p.indexOf("/Android/data");
+                        if (idx > 9 && p.startsWith("/storage/")) {
+                            String volPath = p.substring(0, idx);
+                            if (!volPath.startsWith("/storage/emulated")) {
+                                File vf = new File(volPath);
+                                if (vf.exists() && !vols.contains(vf)) vols.add(vf);
+                            }
+                        }
+                    }
+                }
+            }
+            return vols.toArray(new File[0]);
+        }
+        return list != null ? list : new File[0];
     }
 
     private boolean deleteRecursive(File f) {

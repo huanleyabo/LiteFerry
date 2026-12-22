@@ -1,37 +1,21 @@
 # Changelog
 
-## v5.0.0 (2026-12-14)
-- **新增 32 位 Legacy 版本**：支持 armeabi-v7a（Android 5.0+，minSdk 21），与 64 位版同签名同版本号（versionCode 170），可直接覆盖升级。
-- **64 位 APK 打包双 ABI 库**：`lib/arm64-v8a` 与 `lib/armeabi-v7a` 完整收录，构建脚本 `build_apk.sh` 支持 `64` / `32` 双目标。
-- **关于页图标微调**：酷安图标描边比例调整。
-- **架构重组为三主线**：极速快传、掌上 NAS、外网穿透，新增启动分流页 `LauncherActivity`。
-- **新增掌上 NAS**：同时提供 HTTP / SFTP / SMB2 / FTP / WebDAV 五种访问协议，支持开机自启与挂载管理。
-- **新增外网穿透**：内置 Cloudflare Tunnel（`libcloudflared.so`）与 bore（`libbore.so`）两条通道，支持 Cloudflare API 自动配置。
-- **新增液态玻璃 UI**：`LiquidGlass*` 系列控件、启动动画与预测式返回。
-- **新增启动页「关于」卡片**：集中展示 B 站、抖音、GitHub、酷安四个入口，点击可跳转或复制链接，并显示当前版本号。
-- **Windows 端未同步更新**：本次只发布 Android 端。Windows 客户端保持在 v3.0.4 状态，源码继续保留在 `windows/` 目录。
-- **依赖变更**：引入 Apache MINA SSHD 2.12.1 与 SLF4J 1.7.36（仅用于 SFTP 服务端），不再是「零第三方依赖」。
-- **minSdk 由 23 提升至 26**（Android 8.0）。
-- **开源协议明确为 Apache License 2.0**。
+## v7.1.1
+- **关键修复**：补全 `proguard-rules.pro` 的 `*Annotation*` 与 `@android.webkit.JavascriptInterface` 保留规则，彻底解决 R8 发布构建裁剪桥接注解导致 WebView 插件按钮无响应的问题（64/32 位 DEX 均保留全部 44 个桥接方法）。
+- **宿主同步注入**：`PluginHostActivity` 将 `NativeBridge` 设为 `public` 并通过 `loadDataWithBaseURL` 在 `<head>` 同步注入 `window.LiteFerry`。
+- **旗舰插件 v4.0.1**：重做「局域网控制台」，采用页内模态框替代原生 `prompt/confirm`，涵盖三引擎中控、设备雷达卡片与一键穿透、共享目录浏览与在线编辑、全链路实时事件流及 3 秒自动同步电脑端 Web 面板。
 
-## v3.0.4 (2026-12-12)
-- **Windows 文件管理器**：右键菜单重做为现代圆角悬浮菜单（支持快捷键提示与危险操作高亮），支持直接拖拽文件/文件夹移动至目标文件夹或上级目录，支持 `Enter` 键打开选中项。
+## v7.1.0
+- 统一全应用 7 个页面顶部导航栏右上角为 `ThemeManager.styleStatusGlassBadge` 液态玻璃胶囊。
+- 将掌上 NAS（`NasService`）与外网穿透（`CloudflaredService`）接入 `PluginEventBus`。
+- 扩展 `LiteFerry.files.mkdir` / `rename` 与局域网路由 `/p/<id>/api/files`、`/p/<id>/api/notes`。
 
-## v3.0.3 (2026-12-12)
-- **双端设置页**：底部新增「关于轻渡与使用说明」卡片，统一展示隐私安全、快捷操作与数据保留说明，优化多行排版与分割线细节。
-- **版本号统一**：修复 Android 顶栏标题版本号同步问题，双端所有入口统一为 `v3.0.3`。
+## v7.0.0
+- 引入参考 DSH 的「插件即本体」扩展架构：`PluginEventBus` 事件瀑布流、`PluginHttpRouter` 局域网 `/p/<id>/*` 路由挂载、`configSchema` 声明式底部抽屉配置表单、`slots` 首页快捷槽位与服务注册表。
 
-## v3.0.1 – v3.0.2
-- **PC 文件管理器原生鼠标操作**：新增左键长按拖拽蓝框多选（带边缘自动滚动）、`Shift` 区间连选、`Ctrl` 切换/反选框选、原生右键菜单（含 `explorer /select` 定位）、可拖动滚动条、鼠标侧键返回上级以及 `Ctrl+A` / `Esc` 快捷键。
-- **双端体积精简**：Android 端移除调试符号表并优化压缩，APK 降至 **113.8 KB**；Windows 端移除 `regexp` 依赖与冗余旧资源，改用预压缩内嵌网页，EXE 降至 **5.26 MB**。
-
-## v3.0.0
-- **传输性能升级**：双端升级 1 MB Socket/TCP 缓冲区，Windows 端引入 512 KB `sync.Pool` 上传缓冲池，Android 端采用有界线程池与单连接 100 次 Keep-Alive 复用。
-- **交互与稳定性**：Windows 输入框补齐原生 `Ctrl+A` 全选与占位提示；Android 端补齐生命周期回调与线程池清理。
-
-## v2.9.x
-- **Windows 原生 UI 重构**：100% 原生 Win32 + GDI+ 抗锯齿双缓冲界面，静态层缓存 + 按需帧动画实现低配机空闲 0% CPU；替换传统列表控件为现代化文件管理器与便签侧边栏。
-- **Android 加固与保活**：包名迁移至 `com.liteferry.app`，新增无依赖 Shizuku / Dhizuku / Root 三重保活，修复 Android 12–14 覆盖更新后启动闪退问题。
+## v6.1.1
+- 根除 `PluginHostActivity` 在 API 31+ 上因离屏 `RenderNode` 录制导致的 WebView 闪屏问题。
+- 为外部 `.lfp` 插件卡片与插件中心补齐原生 3D 液态玻璃倾斜与 CTA 按压动效，并保障未自定义内置卡片 100% 保持原生样式。
 
 ## v2.6.5 (2026-12-12)
 - 正式更名为 **轻渡（LiteFerry）**。

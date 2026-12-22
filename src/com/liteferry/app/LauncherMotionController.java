@@ -595,6 +595,12 @@ public final class LauncherMotionController {
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                 handler.removeCallbacks(lockScrollTask);
                 releaseCard.run();
+                if (a == MotionEvent.ACTION_UP && v.isClickable() && v.hasOnClickListeners()) {
+                    float moveDist = (float) Math.hypot(e.getRawX() - downRaw[0], e.getRawY() - downRaw[1]);
+                    if (moveDist < 12f * dp) {
+                        v.performClick();
+                    }
+                }
                 return true;
             }
             return false;

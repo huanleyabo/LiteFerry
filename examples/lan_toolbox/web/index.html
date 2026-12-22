@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>轻渡局域网控制台</title>
+<style>
+:root{--bg:#0B1120;--card:#111827;--border:#1F2937;--text:#F8FAFC;--sub:#94A3B8;--acc:#3B82F6;--ok:#10B981;}
+*{box-sizing:border-box;}
+body{margin:0;padding:20px 16px 40px;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+.wrap{max-width:860px;margin:0 auto;}
+.header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
+h1{font-size:21px;margin:0;} .sub{color:var(--sub);font-size:13px;margin:4px 0 0;}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(16,185,129,.16);color:var(--ok);}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+.tab{padding:8px 16px;border-radius:999px;background:var(--card);border:1px solid var(--border);color:var(--sub);font-size:13px;font-weight:700;cursor:pointer;}
+.tab.active{background:var(--acc);border-color:var(--acc);color:#fff;}
+.panel{display:none;} .panel.active{display:block;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;margin-bottom:14px;}
+.item{background:#0F172A;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;word-break:break-all;}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+input,textarea{flex:1;min-width:160px;padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0F172A;color:#fff;font-size:13px;font-family:inherit;}
+a.btn,button{display:inline-block;padding:8px 14px;border-radius:10px;border:none;background:var(--acc);color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:none;}
+button.sec{background:#1E293B;color:#E2E8F0;border:1px solid #334155;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <h1 id="title">轻渡局域网控制台</h1>
+      <p class="sub" id="meta">正在连接手机宿主...</p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span class="pill" id="liveBadge">自动同步 3s</span>
+      <button class="sec" onclick="loadAll()">立即刷新</button>
+    </div>
+  </div>
+  <div class="tabs" id="tabs">
+    <div class="tab active" data-tab="files">共享文件下载</div>
+    <div class="tab" data-tab="notes">跨设备便签 & 剪贴板</div>
+    <div class="tab" data-tab="events">实时事件流</div>
+  </div>
+
+  <div class="panel active" id="p-files">
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:4px">手机共享目录（直接点击下载）</div>
+      <div id="fileList"><div class="sub">加载中...</div></div>
+    </div>
+  </div>
+
+  <div class="panel" id="p-notes">
+    <div class="card">
+      <div style="font-weight:700">推送消息 / 剪贴板到手机共享便签</div>
+      <div class="row">
+        <input id="nTitle" placeholder="标题（如：电脑剪贴板）"/>
+        <input id="nContent" placeholder="输入内容或链接"/>
+        <button onclick="pushNote()">发送到手机</button>
+      </div>
+      <div id="noteList" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="p-events">
+    <div class="card">
+      <div style="font-weight:700">实时传输与引擎事件流</div>
+      <div id="evList" style="margin-top:8px"></div>
+    </div>
+  </div>
+</div>
+<script>
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtBytes(b){ b=Number(b)||0; if(b<1024)return b+' B'; if(b<1048576)return (b/1024).toFixed(1)+' KB'; return (b/1048576).toFixed(1)+' MB'; }
+
+document.getElementById('tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab'); if(!t) return;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x===t));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id==='p-'+t.dataset.tab));
+});
+
+async function loadAll(){
+  try{
+    const meta = await (await fetch('./api/meta')).json();
+    if(meta.config && meta.config.lanTitle) document.getElementById('title').textContent = meta.config.lanTitle;
+    document.getElementById('meta').textContent = '宿主 ' + (meta.hostVersion||'') + ' · 插件 v' + (meta.version||'') + ' · 当前在线 ' + (meta.onlineCount||0) + ' 台设备';
+
+    const files = await (await fetch('./api/files')).json();
+    const fItems = (files && files.items) || [];
+    document.getElementById('fileList').innerHTML = fItems.length ? fItems.map(f =>
+      '<div class="item"><div><div class="mono" style="font-weight:700">' + (f.isDir?'[目录] ':'') + esc(f.name) + '</div><div class="sub">' + (f.isDir?'文件夹':fmtBytes(f.size)) + '</div></div>'
+      + (f.isDir ? '' : '<a class="btn" href="' + esc(f.downloadUrl || ('/download/' + encodeURIComponent(f.path))) + '" download>下载</a>')
+      + '</div>'
+    ).join('') : '<div class="sub" style="margin-top:8px">共享目录暂无文件</div>';
+
+    const notes = await (await fetch('./api/notes')).json();
+    const nItems = (notes && notes.items) || [];
+    document.getElementById('noteList').innerHTML = nItems.length ? nItems.map(n =>
+      '<div class="item"><div><div style="font-weight:700">' + esc(n.title||'便签') + '</div><div class="sub" style="color:#E2E8F0;white-space:pre-wrap">' + esc(n.content||'') + '</div></div>'
+      + '<button class="sec" onclick="navigator.clipboard&&navigator.clipboard.writeText(' + JSON.stringify(n.content||'') + ')">复制</button></div>'
+    ).join('') : '<div class="sub">暂无共享便签</div>';
+
+    const ev = await (await fetch('./api/events')).json();
+    const eItems = (ev && ev.events) || [];
+    document.getElementById('evList').innerHTML = eItems.length ? eItems.slice(0, 20).map(e =>
+      '<div class="item"><div><div class="mono" style="color:#60A5FA;font-weight:700">' + esc(e.name) + '</div><div class="sub mono">' + esc(JSON.stringify(e.payload||{})) + '</div></div></div>'
+    ).join('') : '<div class="sub">暂无事件记录</div>';
+  }catch(err){}
+}
+
+async function pushNote(){
+  const title = document.getElementById('nTitle').value.trim() || '电脑端发送';
+  const content = document.getElementById('nContent').value.trim();
+  if(!content) return;
+  await fetch('./api/notes', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({title, content})});
+  document.getElementById('nContent').value = '';
+  loadAll();
+}
+
+loadAll();
+setInterval(loadAll, 3000);
+</script>
+</body>
+</html>

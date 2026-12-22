@@ -356,6 +356,7 @@ public class NasActivity extends Activity {
             btnBack.setOnClickListener(v -> PredictiveBackHelper.finishWithPop(this));
         }
         backHelper = new PredictiveBackHelper(this, () -> !(currentTab == 1 && nasWebView != null && nasWebView.canGoBack()));
+        syncNasBackIntercept();
         if (false) {
         }
         if (tvTopBadge != null) {
@@ -542,7 +543,7 @@ public class NasActivity extends Activity {
             nasWebView.goBack();
             return;
         }
-        super.onBackPressed();
+        PredictiveBackHelper.finishWithPop(this);
     }
 
     @Override
@@ -605,8 +606,9 @@ public class NasActivity extends Activity {
     private void styleNav(TextView tv, boolean active) {
         if (tv == null) return;
         ThemeManager.Palette p = ThemeManager.getPalette(this);
-        tv.setTextColor(active ? p.accent : p.textSecondary);
-        tv.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
+        int idleColor = Color.argb(214, Color.red(p.textPrimary), Color.green(p.textPrimary), Color.blue(p.textPrimary));
+        tv.setTextColor(active ? p.accent : idleColor);
+        tv.setTypeface(null, Typeface.BOLD);
     }
 
     private void syncFilesTab(boolean forceReload) {
@@ -642,6 +644,16 @@ public class NasActivity extends Activity {
         else if (rootMode == 2) rbCustomDir.setChecked(true);
         else rbAllStorage.setChecked(true);
         etCustomRoot.setText(prefs.getString("custom_root", ""));
+        etCustomRoot.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(android.text.Editable s) {
+                if (s != null && !s.toString().trim().isEmpty() && !rbCustomDir.isChecked()) {
+                    rbCustomDir.setChecked(true);
+                }
+                updateRootHint();
+            }
+        });
         updateRootHint();
 
         boolean auth = prefs.getBoolean("auth", false);
@@ -822,8 +834,8 @@ public class NasActivity extends Activity {
 
         int[] bat = NasService.getBatteryInfo(this);
         if (bat[0] >= 0) {
-            tvBattery.setText(String.format(Locale.US, "%d%%%s · %.1f℃",
-                    bat[0], bat[1] == 1 ? "⚡" : "", bat[2] / 10.0));
+            tvBattery.setText(String.format(Locale.US, "%d%% · %.1f℃",
+                    bat[0], bat[2] / 10.0));
         }
         tvTrafficDown.setText(fmtBytes(NasService.totalDownloadBytes.get()));
         tvTrafficUp.setText(fmtBytes(NasService.totalUploadBytes.get()));

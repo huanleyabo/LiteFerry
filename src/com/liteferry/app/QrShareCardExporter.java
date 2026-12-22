@@ -180,7 +180,7 @@ public final class QrShareCardExporter {
         footP.setColor(Color.parseColor("#71717A"));
         footP.setTextSize(26f);
         footP.setTextAlign(Paint.Align.CENTER);
-        c.drawText("轻渡 LiteFerry v5.0.0  ·  快传 × NAS × 穿透三合一", W / 2f, H - 54f, footP);
+        c.drawText("轻渡 LiteFerry v6.1.1  ·  快传 × NAS × 穿透三合一", W / 2f, H - 54f, footP);
 
         return out;
     }

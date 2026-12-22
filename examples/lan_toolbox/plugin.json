@@ -1,0 +1,100 @@
+{
+  "id": "sample.lan_toolbox",
+  "name": "局域网控制台",
+  "version": "4.0.1",
+  "author": "LiteFerry 官方旗舰示例",
+  "summary": "三引擎实时中控、局域网设备雷达、共享文件在线编辑与下载、实时事件瀑布流与跨设备 Web 面板",
+  "entry": "index.html",
+  "tags": [
+    "三引擎中控",
+    "设备雷达",
+    "在线编辑",
+    "LAN 面板"
+  ],
+  "card": {
+    "span": "2x2",
+    "surfaceStyle": "accent_tint",
+    "accentColor": "#2563EB",
+    "cornerRadiusDp": 22,
+    "badge": "官方插件",
+    "visible": true
+  },
+  "inject": [
+    "engine",
+    "events",
+    "http",
+    "config",
+    "services",
+    "network",
+    "files",
+    "notes",
+    "storage",
+    "ui"
+  ],
+  "hooks": [
+    "transfer.uploaded",
+    "transfer.downloaded",
+    "transfer.deleted",
+    "note.updated",
+    "client.online_changed",
+    "engine.state_changed",
+    "config.changed"
+  ],
+  "httpRoutes": {
+    "enabled": true,
+    "staticDir": "web",
+    "defaultPage": "index.html",
+    "allowLanKv": true,
+    "exposeEvents": true
+  },
+  "slots": [
+    {
+      "slot": "launcher.quick_bar",
+      "label": "设备雷达",
+      "badge": "SCAN",
+      "action": "tab:radar"
+    },
+    {
+      "slot": "launcher.quick_bar",
+      "label": "实时事件流",
+      "badge": "LIVE",
+      "action": "tab:events"
+    }
+  ],
+  "configSchema": [
+    {
+      "key": "defaultScanPort",
+      "type": "number",
+      "label": "默认扫描端口",
+      "description": "进入设备雷达时的默认目标端口（如 8080 / 8088 / 80）",
+      "default": 8080
+    },
+    {
+      "key": "eventFilter",
+      "type": "select",
+      "label": "默认事件过滤",
+      "description": "进入事件瀑布流时默认展示的事件分类",
+      "default": "*",
+      "options": [
+        "*",
+        "transfer.*",
+        "engine.*",
+        "note.*"
+      ]
+    },
+    {
+      "key": "autoListen",
+      "type": "boolean",
+      "label": "实时推送事件总线",
+      "description": "自动接收三大引擎与文件传输实时状态变化",
+      "default": true
+    },
+    {
+      "key": "lanTitle",
+      "type": "string",
+      "label": "局域网 Web 面板标题",
+      "description": "电脑/手机通过 /p/sample.lan_toolbox/ 访问时显示的标题",
+      "default": "轻渡局域网控制台"
+    }
+  ]
+}
