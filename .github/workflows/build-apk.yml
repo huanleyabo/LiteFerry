@@ -2,10 +2,14 @@ name: Build LiteFerry APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "preview/**" ]
+    tags: [ "v*-preview" ]
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -37,3 +41,14 @@ jobs:
         with:
           name: LiteFerry-CI-build-artifacts
           path: LiteFerry_v7.1.1_*.apk
+
+      - name: Publish preview release (source only, no APK)
+        if: startsWith(github.ref, 'refs/tags/') && endsWith(github.ref_name, '-preview')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: 轻渡 LiteFerry ${{ github.ref_name }}（预览版）
+          body_path: CHANGELOG.md
+          prerelease: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
