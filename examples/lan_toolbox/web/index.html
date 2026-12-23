@@ -1,124 +1,313 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>轻渡局域网控制台</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>轻渡超级工作台 · PC 无线控制台</title>
 <style>
-:root{--bg:#0B1120;--card:#111827;--border:#1F2937;--text:#F8FAFC;--sub:#94A3B8;--acc:#3B82F6;--ok:#10B981;}
-*{box-sizing:border-box;}
-body{margin:0;padding:20px 16px 40px;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
-.wrap{max-width:860px;margin:0 auto;}
-.header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
-h1{font-size:21px;margin:0;} .sub{color:var(--sub);font-size:13px;margin:4px 0 0;}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(16,185,129,.16);color:var(--ok);}
-.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
-.tab{padding:8px 16px;border-radius:999px;background:var(--card);border:1px solid var(--border);color:var(--sub);font-size:13px;font-weight:700;cursor:pointer;}
-.tab.active{background:var(--acc);border-color:var(--acc);color:#fff;}
-.panel{display:none;} .panel.active{display:block;}
-.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;margin-bottom:14px;}
-.item{background:#0F172A;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
-.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;word-break:break-all;}
-.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
-input,textarea{flex:1;min-width:160px;padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0F172A;color:#fff;font-size:13px;font-family:inherit;}
-a.btn,button{display:inline-block;padding:8px 14px;border-radius:10px;border:none;background:var(--acc);color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:none;}
-button.sec{background:#1E293B;color:#E2E8F0;border:1px solid #334155;}
+body{margin:0;padding:18px;background:#0C0E12;color:#F4F4F5;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;max-width:1040px;margin-inline:auto}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab{padding:8px 14px;border-radius:999px;background:#181B22;border:1px solid rgba(255,255,255,.09);color:#A1A1AA;font-weight:700;font-size:13px;cursor:pointer}
+.tab.active{background:#7C3AED;color:#fff;border-color:transparent}
+.panel{display:none}.panel.active{display:block}
+.card{background:#161920;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:16px 18px;margin-bottom:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sub{color:#A1A1AA;font-size:12.5px}
+input{flex:1;min-width:180px;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#0C0E12;color:#fff;font-size:13.5px}
+button{padding:9px 14px;border-radius:10px;border:none;background:#7C3AED;color:#fff;font-weight:700;cursor:pointer}
+button.sec{background:#232732;color:#E4E4E7}
+button.ok{background:#059669}
+.screen-wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+#screenImg{max-width:300px;width:100%;border-radius:14px;border:1px solid rgba(255,255,255,.15);cursor:crosshair;background:#000}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:10px}
+.gal a{display:block;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.1)}
+.gal img{width:100%;height:100%;object-fit:cover;display:block}
+.dropzone{border:2px dashed rgba(124,58,237,.6);border-radius:16px;padding:28px;text-align:center;cursor:pointer;background:rgba(124,58,237,.06)}
+.item{padding:10px 0;border-top:1px solid rgba(255,255,255,.07);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.item:first-child{border-top:none}
+.term{background:#08090C;color:#6EE7B7;padding:10px;border-radius:10px;font-family:ui-monospace,monospace;font-size:12px;max-height:200px;overflow:auto;white-space:pre-wrap;margin-top:8px}
+a{color:#60A5FA;text-decoration:none}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="header">
+<div class="top">
+  <div>
+    <h1 style="margin:0;font-size:20px">⚡ 轻渡超级工作台 · PC 无线控制台</h1>
+    <div class="sub" id="statusLine">正在连接手机...</div>
+  </div>
+  <div class="sub" id="sseBadge">SSE 实时推送：连接中...</div>
+</div>
+
+<div class="tabs" id="tabBar">
+  <div class="tab active" data-tab="screen">🖥️ 远程看屏 & 反控</div>
+  <div class="tab" data-tab="apps">📦 手机 APK 提取</div>
+  <div class="tab" data-tab="gallery">🖼️ 手机相册直出</div>
+  <div class="tab" data-tab="drop">📥 文件收集箱 & 剪贴板</div>
+  <div class="tab" data-tab="stream">🌊 SSE 实时事件流</div>
+</div>
+
+<!-- 1. Remote Screen & Control -->
+<div class="panel active" id="panel-screen">
+  <div class="card screen-wrap">
     <div>
-      <h1 id="title">轻渡局域网控制台</h1>
-      <p class="sub" id="meta">正在连接手机宿主...</p>
+      <img id="screenImg" alt="点击右侧「刷新手机画面」抓拍实时屏幕">
+      <div class="sub" style="margin-top:6px">提示：直接点击上方手机画面即可远程模拟点击 (tap)！</div>
     </div>
-    <div style="display:flex;gap:8px;align-items:center">
-      <span class="pill" id="liveBadge">自动同步 3s</span>
-      <button class="sec" onclick="loadAll()">立即刷新</button>
-    </div>
-  </div>
-  <div class="tabs" id="tabs">
-    <div class="tab active" data-tab="files">共享文件下载</div>
-    <div class="tab" data-tab="notes">跨设备便签 & 剪贴板</div>
-    <div class="tab" data-tab="events">实时事件流</div>
-  </div>
-
-  <div class="panel active" id="p-files">
-    <div class="card">
-      <div style="font-weight:700;margin-bottom:4px">手机共享目录（直接点击下载）</div>
-      <div id="fileList"><div class="sub">加载中...</div></div>
-    </div>
-  </div>
-
-  <div class="panel" id="p-notes">
-    <div class="card">
-      <div style="font-weight:700">推送消息 / 剪贴板到手机共享便签</div>
-      <div class="row">
-        <input id="nTitle" placeholder="标题（如：电脑剪贴板）"/>
-        <input id="nContent" placeholder="输入内容或链接"/>
-        <button onclick="pushNote()">发送到手机</button>
+    <div style="flex:1;min-width:260px">
+      <div class="row" style="margin-bottom:10px">
+        <button id="btnShot">📸 刷新手机画面</button>
+        <button class="sec" id="btnAutoShot">▶ 自动刷新：关</button>
       </div>
-      <div id="noteList" style="margin-top:10px"></div>
-    </div>
-  </div>
-
-  <div class="panel" id="p-events">
-    <div class="card">
-      <div style="font-weight:700">实时传输与引擎事件流</div>
-      <div id="evList" style="margin-top:8px"></div>
+      <div class="row" style="margin-bottom:10px">
+        <button class="sec" data-k="3">桌面 Home</button>
+        <button class="sec" data-k="4">返回 Back</button>
+        <button class="sec" data-k="24">音量+</button>
+        <button class="sec" data-k="25">音量-</button>
+        <button class="sec" data-k="85">播放/暂停</button>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <input id="inpRemoteText" placeholder="在电脑打字，一键输入到手机当前输入框（支持中文）">
+        <button id="btnSendText">发送到手机</button>
+      </div>
+      <div class="row">
+        <input id="inpShell" value="getprop ro.product.model" placeholder="远程 Shizuku / Root Shell 命令">
+        <button class="ok" id="btnRunShell">执行命令</button>
+      </div>
+      <div class="term" id="shellOut">命令输出将显示在这里...</div>
     </div>
   </div>
 </div>
+
+<!-- 2. APK Extractor -->
+<div class="panel" id="panel-apps">
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <input id="appSearch" placeholder="搜索手机里已安装的 App...">
+      <button id="btnLoadApps">刷新应用列表</button>
+    </div>
+    <div id="appsBox" class="sub">点击「刷新应用列表」获取手机所有第三方应用，免 Root 一键提取下载 APK</div>
+  </div>
+</div>
+
+<!-- 3. Live Gallery -->
+<div class="panel" id="panel-gallery">
+  <div class="card">
+    <div class="row"><button id="btnLoadGal">刷新手机 DCIM 相册</button><span class="sub">免拷贝直连手机相册原图，点击任意图片查看/下载原图</span></div>
+    <div class="gal" id="galBox"></div>
+  </div>
+</div>
+
+<!-- 4. DropBox + Clipboard + Webhook -->
+<div class="panel" id="panel-drop">
+  <div class="card">
+    <h3 style="margin:0 0 10px">📥 匿名文件收集箱（直传手机 收集箱/ 目录）</h3>
+    <div class="dropzone" id="dropZone">点击选择文件 或 直接把电脑文件拖拽到这里上传</div>
+    <input type="file" id="dropFile" multiple style="display:none">
+    <div class="sub" id="dropStatus" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 10px">📋 双向剪贴板 & 🔔 远程推送通知</h3>
+    <div class="row" style="margin-bottom:10px">
+      <input id="clipInput" placeholder="输入文本推送到手机剪贴板...">
+      <button id="btnPushClip">推到手机剪贴板</button>
+      <button class="sec" id="btnPullClip">读取手机剪贴板</button>
+    </div>
+    <div class="row">
+      <input id="whInput" placeholder="向手机发送系统通知栏提醒...">
+      <button class="ok" id="btnSendWh">发通知到手机</button>
+    </div>
+    <div class="sub" id="syncResp" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<!-- 5. SSE Stream -->
+<div class="panel" id="panel-stream">
+  <div class="card">
+    <h3 style="margin:0 0 8px">🌊 SSE 毫秒级实时事件总线</h3>
+    <div class="term" id="sseLog" style="max-height:360px">等待手机事件推送...\n</div>
+  </div>
+</div>
+
 <script>
-function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function fmtBytes(b){ b=Number(b)||0; if(b<1024)return b+' B'; if(b<1048576)return (b/1024).toFixed(1)+' KB'; return (b/1048576).toFixed(1)+' MB'; }
-
-document.getElementById('tabs').addEventListener('click', e => {
-  const t = e.target.closest('.tab'); if(!t) return;
-  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x===t));
-  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id==='p-'+t.dataset.tab));
-});
-
-async function loadAll(){
+(function(){
   try{
-    const meta = await (await fetch('./api/meta')).json();
-    if(meta.config && meta.config.lanTitle) document.getElementById('title').textContent = meta.config.lanTitle;
-    document.getElementById('meta').textContent = '宿主 ' + (meta.hostVersion||'') + ' · 插件 v' + (meta.version||'') + ' · 当前在线 ' + (meta.onlineCount||0) + ' 台设备';
+    var sp = new URLSearchParams(location.search);
+    var t = sp.get('token');
+    if(t){ localStorage.setItem('lf_api_token', t); }
+  }catch(e){}
+  window.__lfGetToken = function(){ try{ return localStorage.getItem('lf_api_token') || ''; }catch(e){ return ''; } };
+  var _origFetch = window.fetch;
+  window.fetch = function(url, opts){
+    opts = opts || {};
+    var tok = window.__lfGetToken();
+    if(tok && typeof url === 'string' && url.indexOf('./api/') === 0){
+      opts.headers = Object.assign({'X-LiteFerry-Token': tok}, opts.headers || {});
+    }
+    return _origFetch(url, opts).then(function(res){
+      if(res.status === 401 && typeof url === 'string' && url.indexOf('./api/') === 0){
+        var entered = prompt('当前接口需要轻渡安全 Token（可在手机端插件页扫码自动携带）：');
+        if(entered && entered.trim()){
+          localStorage.setItem('lf_api_token', entered.trim());
+          opts.headers = Object.assign({'X-LiteFerry-Token': entered.trim()}, opts.headers || {});
+          return _origFetch(url, opts);
+        }
+      }
+      return res;
+    });
+  };
+})();
+</script>
+<script>
+(function(){
+  var autoTimer = null;
+  var appsCache = [];
+  function $(id){ return document.getElementById(id); }
+  function fmt(b){ b=Number(b||0); if(b<1024)return b+' B'; if(b<1048576)return (b/1024).toFixed(1)+' KB'; return (b/1048576).toFixed(1)+' MB'; }
 
-    const files = await (await fetch('./api/files')).json();
-    const fItems = (files && files.items) || [];
-    document.getElementById('fileList').innerHTML = fItems.length ? fItems.map(f =>
-      '<div class="item"><div><div class="mono" style="font-weight:700">' + (f.isDir?'[目录] ':'') + esc(f.name) + '</div><div class="sub">' + (f.isDir?'文件夹':fmtBytes(f.size)) + '</div></div>'
-      + (f.isDir ? '' : '<a class="btn" href="' + esc(f.downloadUrl || ('/download/' + encodeURIComponent(f.path))) + '" download>下载</a>')
-      + '</div>'
-    ).join('') : '<div class="sub" style="margin-top:8px">共享目录暂无文件</div>';
+  $('tabBar').addEventListener('click', function(e){
+    var t=e.target.closest('.tab'); if(!t) return;
+    var name=t.getAttribute('data-tab');
+    document.querySelectorAll('.tab').forEach(function(x){ x.classList.toggle('active', x===t); });
+    document.querySelectorAll('.panel').forEach(function(p){ p.classList.toggle('active', p.id==='panel-'+name); });
+    if(name==='apps' && !appsCache.length) loadApps();
+    if(name==='gallery') loadGallery();
+  });
 
-    const notes = await (await fetch('./api/notes')).json();
-    const nItems = (notes && notes.items) || [];
-    document.getElementById('noteList').innerHTML = nItems.length ? nItems.map(n =>
-      '<div class="item"><div><div style="font-weight:700">' + esc(n.title||'便签') + '</div><div class="sub" style="color:#E2E8F0;white-space:pre-wrap">' + esc(n.content||'') + '</div></div>'
-      + '<button class="sec" onclick="navigator.clipboard&&navigator.clipboard.writeText(' + JSON.stringify(n.content||'') + ')">复制</button></div>'
-    ).join('') : '<div class="sub">暂无共享便签</div>';
+  function refreshMeta(){
+    fetch('./api/device').then(function(r){return r.json();}).then(function(d){
+      $('statusLine').textContent = (d.manufacturer||'')+' '+(d.model||'')+' · 电量 '+(d.batteryLevel||0)+'%'+(d.batteryCharging?'⚡':'')+' · 温度 '+(d.batteryTempC?d.batteryTempC.toFixed(1)+'°C':'--')+' · 内存 '+d.ramUsedPercent+'%';
+    }).catch(function(){});
+  }
+  refreshMeta(); setInterval(refreshMeta, 10000);
 
-    const ev = await (await fetch('./api/events')).json();
-    const eItems = (ev && ev.events) || [];
-    document.getElementById('evList').innerHTML = eItems.length ? eItems.slice(0, 20).map(e =>
-      '<div class="item"><div><div class="mono" style="color:#60A5FA;font-weight:700">' + esc(e.name) + '</div><div class="sub mono">' + esc(JSON.stringify(e.payload||{})) + '</div></div></div>'
-    ).join('') : '<div class="sub">暂无事件记录</div>';
-  }catch(err){}
-}
+  // SSE Real-time Push
+  try {
+    var es = new EventSource('./api/stream' + (window.__lfGetToken() ? ('?token=' + encodeURIComponent(window.__lfGetToken())) : ''));
+    es.addEventListener('connected', function(){ $('sseBadge').textContent = '🟢 SSE 实时推送：已连接'; });
+    es.addEventListener('bus', function(ev){
+      $('sseLog').textContent = '[' + new Date().toLocaleTimeString() + '] ' + ev.data + '\n' + $('sseLog').textContent;
+    });
+    es.onerror = function(){ $('sseBadge').textContent = '🟡 SSE 重连中...'; };
+  } catch(e){}
 
-async function pushNote(){
-  const title = document.getElementById('nTitle').value.trim() || '电脑端发送';
-  const content = document.getElementById('nContent').value.trim();
-  if(!content) return;
-  await fetch('./api/notes', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({title, content})});
-  document.getElementById('nContent').value = '';
-  loadAll();
-}
+  // Screen & Control
+  function takeShot(){
+    fetch('./api/shizuku/screenshot', {method:'POST'}).then(function(r){return r.json();}).then(function(res){
+      if(res.ok) $('screenImg').src = res.url;
+      else $('shellOut').textContent = '截屏提示：' + (res.error || '需要手机开启 Shizuku 授权');
+    });
+  }
+  $('btnShot').onclick = takeShot;
+  $('btnAutoShot').onclick = function(){
+    if(autoTimer){ clearInterval(autoTimer); autoTimer=null; $('btnAutoShot').textContent='▶ 自动刷新：关'; }
+    else { takeShot(); autoTimer=setInterval(takeShot, 2200); $('btnAutoShot').textContent='⏸ 自动刷新：开'; }
+  };
+  $('screenImg').onclick = function(e){
+    if(!this.naturalWidth) return;
+    var rect = this.getBoundingClientRect();
+    var x = Math.round((e.clientX - rect.left) * this.naturalWidth / rect.width);
+    var y = Math.round((e.clientY - rect.top) * this.naturalHeight / rect.height);
+    fetch('./api/shizuku/tap', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({x:x, y:y})})
+      .then(function(){ setTimeout(takeShot, 450); });
+  };
+  $('panel-screen').addEventListener('click', function(e){
+    var k = e.target.closest('[data-k]');
+    if(k) fetch('./api/shizuku/key', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({code:parseInt(k.getAttribute('data-k'),10)})})
+      .then(function(){ setTimeout(takeShot, 450); });
+  });
+  $('btnSendText').onclick = function(){
+    var t = $('inpRemoteText').value;
+    if(!t) return;
+    fetch('./api/shizuku/input', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text:t})})
+      .then(function(r){return r.json();}).then(function(res){
+        $('shellOut').textContent = res.ok ? '✅ 已输入到手机' : ('❌ ' + (res.error||''));
+        if(res.ok) $('inpRemoteText').value = '';
+      });
+  };
+  $('btnRunShell').onclick = function(){
+    var c = $('inpShell').value.trim(); if(!c) return;
+    $('shellOut').textContent = '执行中...';
+    fetch('./api/shizuku/exec', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({command:c})})
+      .then(function(r){return r.json();}).then(function(res){
+        $('shellOut').textContent = res.ok ? (res.stdout || '(完成)') : ('❌ ' + (res.stderr || res.error || ''));
+      });
+  };
 
-loadAll();
-setInterval(loadAll, 3000);
+  // Apps
+  function renderApps(){
+    var kw = $('appSearch').value.trim().toLowerCase();
+    var list = appsCache.filter(function(a){ return !kw || a.name.toLowerCase().indexOf(kw)>=0 || a.packageName.toLowerCase().indexOf(kw)>=0; });
+    $('appsBox').innerHTML = list.map(function(a){
+      return '<div class="item"><div><b>' + a.name + '</b> <span class="sub">v' + a.versionName + ' · ' + fmt(a.sizeBytes) + '</span><div class="sub">' + a.packageName + '</div></div>'
+        + '<button data-ex="' + a.packageName + '">提取并下载 APK</button></div>';
+    }).join('') || '无匹配应用';
+  }
+  function loadApps(){
+    $('appsBox').textContent = '正在加载手机应用列表...';
+    fetch('./api/apps').then(function(r){return r.json();}).then(function(res){
+      appsCache = res.apps || []; renderApps();
+    });
+  }
+  $('btnLoadApps').onclick = loadApps;
+  $('appSearch').oninput = renderApps;
+  $('appsBox').addEventListener('click', function(e){
+    var b = e.target.closest('[data-ex]'); if(!b) return;
+    b.textContent = '提取中...';
+    fetch('./api/apps/extract', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({packageName:b.getAttribute('data-ex')})})
+      .then(function(r){return r.json();}).then(function(res){
+        b.textContent = '提取并下载 APK';
+        if(res.ok && res.downloadUrl) window.open(res.downloadUrl, '_blank');
+        else alert('提取失败：' + (res.error||''));
+      });
+  });
+
+  // Gallery
+  function loadGallery(){
+    $('galBox').innerHTML = '<div class="sub">读取手机相册中...</div>';
+    fetch('./api/gallery').then(function(r){return r.json();}).then(function(res){
+      var items = res.items || [];
+      $('galBox').innerHTML = items.map(function(it){
+        return '<a href="' + it.streamUrl + '" target="_blank" title="' + it.name + '"><img src="' + it.streamUrl + '" loading="lazy"></a>';
+      }).join('') || '<div class="sub">未读取到相册（请在手机上授予存储/相册权限）</div>';
+    });
+  }
+  $('btnLoadGal').onclick = loadGallery;
+
+  // DropBox
+  function uploadFiles(files){
+    Array.from(files).forEach(function(f){
+      $('dropStatus').textContent = '正在直传：' + f.name + ' ...';
+      fetch('./api/drop?name=' + encodeURIComponent(f.name) + '&folder=' + encodeURIComponent('收集箱'), {
+        method: 'POST', body: f
+      }).then(function(r){return r.json();}).then(function(res){
+        $('dropStatus').textContent = res.ok ? ('✅ 已保存到手机：' + res.path + ' (' + fmt(res.size) + ')') : ('❌ 上传失败');
+      });
+    });
+  }
+  $('dropZone').onclick = function(){ $('dropFile').click(); };
+  $('dropFile').onchange = function(e){ uploadFiles(e.target.files); };
+  $('dropZone').ondragover = function(e){ e.preventDefault(); };
+  $('dropZone').ondrop = function(e){ e.preventDefault(); uploadFiles(e.dataTransfer.files); };
+
+  // Clipboard & Webhook
+  $('btnPushClip').onclick = function(){
+    var t = $('clipInput').value;
+    fetch('./api/clipboard', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text:t})})
+      .then(function(r){return r.json();}).then(function(res){ $('syncResp').textContent = res.ok ? '✅ 已同步到手机剪贴板' : '❌ 失败'; });
+  };
+  $('btnPullClip').onclick = function(){
+    fetch('./api/clipboard').then(function(r){return r.json();}).then(function(res){
+      $('clipInput').value = res.text || '';
+      $('syncResp').textContent = '✅ 已拉取手机剪贴板';
+    });
+  };
+  $('btnSendWh').onclick = function(){
+    var m = $('whInput').value.trim() || '来自电脑控制台的提醒！';
+    fetch('./api/webhook', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({message:m})})
+      .then(function(r){return r.json();}).then(function(res){ $('syncResp').textContent = res.ok ? ('✅ 已弹出手机通知：'+res.message) : '❌ 失败'; });
+  };
+})();
 </script>
 </body>
 </html>

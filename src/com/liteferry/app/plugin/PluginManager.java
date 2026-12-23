@@ -62,6 +62,7 @@ public class PluginManager {
     private PluginManager(Context context) {
         this.appContext = context.getApplicationContext();
         this.bridge = new DefaultHostTransportBridge(this.appContext);
+        PluginAutomationEngine.getInstance(this.appContext);
         migrateStaleV6BuiltInOverridesOnce();
     }
 
@@ -78,14 +79,14 @@ public class PluginManager {
             sp.edit().putBoolean("v7_migrated_builtin_cards", true).apply();
         }
         // 自动将旧版官方示例插件升级为 v3.0.1，避免残留旧版导致按钮无响应或状态错位
-        if (!sp.getBoolean("v711_upgraded_sample_v401", false)) {
+        if (!sp.getBoolean("v931_upgraded_sample_v620", false)) {
             try {
                 File sampleDir = new File(getPluginsRootDir(), sanitizeId("sample.lan_toolbox"));
                 if (sampleDir.exists() && sampleDir.isDirectory()) {
                     installBuiltInSamplePlugin();
                 }
             } catch (Throwable ignored) {}
-            sp.edit().putBoolean("v711_upgraded_sample_v401", true).apply();
+            sp.edit().putBoolean("v931_upgraded_sample_v620", true).apply();
         }
     }
 
@@ -390,7 +391,7 @@ public class PluginManager {
     public JSONObject getServiceRegistryStatusJson() {
         JSONObject obj = new JSONObject();
         try {
-            obj.put("sdkVersion", "7.0.0");
+            obj.put("sdkVersion", "9.3.5");
             JSONObject services = new JSONObject();
             services.put("engine", true);
             services.put("network", true);
@@ -424,9 +425,18 @@ public class PluginManager {
         return def.withOverrides(span, style, vis, accent, radius);
     }
 
+    private static File findManifestFile(File dir) {
+        if (dir == null || !dir.isDirectory()) return null;
+        File mf = new File(dir, "manifest.json");
+        if (mf.isFile()) return mf;
+        File pf = new File(dir, "plugin.json");
+        if (pf.isFile()) return pf;
+        return null;
+    }
+
     private LiteFerryPlugin loadPluginFromDir(File dir) {
-        File manifestFile = new File(dir, "plugin.json");
-        if (!manifestFile.exists() || !manifestFile.isFile()) return null;
+        File manifestFile = findManifestFile(dir);
+        if (manifestFile == null) return null;
         try {
             String raw = readTextFile(manifestFile);
             JSONObject json = new JSONObject(raw);
@@ -441,9 +451,9 @@ public class PluginManager {
             File entryFile = new File(dir, entry);
             if (!entryFile.exists() || !entryFile.isFile()) return null;
 
-            List<String> tags = parseStringArray(json.optJSONArray("tags"), 4);
-            List<String> injectServices = parseStringArray(json.optJSONArray("inject"), 12);
-            List<String> hookEvents = parseStringArray(json.optJSONArray("hooks"), 16);
+            List<String> tags = parseStringArray(json.optJSONArray("tags"), 8);
+            List<String> injectServices = parseStringArray(json.optJSONArray("inject"), 64);
+            List<String> hookEvents = parseStringArray(json.optJSONArray("hooks"), 64);
             List<PluginSchemaField.ConfigField> configSchema = PluginSchemaField.ConfigField.parseList(json.optJSONArray("configSchema"));
             List<PluginSchemaField.SlotSpec> slots = PluginSchemaField.SlotSpec.parseList(json.optJSONArray("slots"));
             PluginSchemaField.HttpRouteSpec httpSpec = PluginSchemaField.HttpRouteSpec.fromJson(json.optJSONObject("httpRoutes"));
@@ -541,11 +551,11 @@ public class PluginManager {
 
             File manifestRoot = locateManifestRoot(tempDir);
             if (manifestRoot == null) {
-                throw new IllegalArgumentException("插件包缺少有效的 plugin.json 清单文件");
+                throw new IllegalArgumentException("插件包缺少有效的 manifest.json / plugin.json 清单文件");
             }
             LiteFerryPlugin parsed = loadPluginFromDir(manifestRoot);
             if (parsed == null) {
-                throw new IllegalArgumentException("plugin.json 格式无效或缺少入口 HTML 文件");
+                throw new IllegalArgumentException("manifest.json / plugin.json 格式无效或缺少入口 HTML 文件");
             }
             if (parsed.id.startsWith("core.")) {
                 throw new IllegalArgumentException("外部插件 ID 不能以 core. 保留前缀开头");
@@ -655,10 +665,10 @@ public class PluginManager {
     }
 
     private File locateManifestRoot(File dir) {
-        if (new File(dir, "plugin.json").isFile()) return dir;
+        if (findManifestFile(dir) != null) return dir;
         File[] children = dir.listFiles();
         if (children != null && children.length == 1 && children[0].isDirectory()) {
-            if (new File(children[0], "plugin.json").isFile()) return children[0];
+            if (findManifestFile(children[0]) != null) return children[0];
         }
         return null;
     }

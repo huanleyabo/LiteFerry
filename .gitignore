@@ -1,25 +1,12 @@
-# Build outputs
-build/
-build32/
 build_*/
-out/
-dist/
 *.apk
-*.aab
-*.ap_
-*.idsig
-*.dex
-*.class
-
-# Signing keys (NEVER commit private keystores!)
+*.apk.idsig
 *.jks
 *.keystore
-keystore.properties
-local.properties
-
-# IDE & OS
-.idea/
-*.iml
-.vscode/
 .DS_Store
-Thumbs.db
+*.iml
+.idea/
+
+# 预览发布素材：正式密钥签名的 APK，供预览 Release 附件
+!release-assets/
+!release-assets/*.apk

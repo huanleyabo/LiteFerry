@@ -1,0 +1,102 @@
+{
+  "id": "sample.lan_toolbox",
+  "name": "轻渡超级工作台",
+  "version": "6.2.0",
+  "minHostVersion": "9.3.0",
+  "author": "LiteFerry 官方",
+  "summary": "v9.3 全栈示例工作台：P0 权限分级/Token 鉴权/敏感授权、P1 统一 SDK 9.3 与 task.progress、P2 WebDAV/递归监听/跨设备同步/插件 IPC。",
+  "entry": "index.html",
+  "tags": [
+    "无线反控",
+    "APK提取",
+    "相册直出",
+    "远程开机"
+  ],
+  "card": {
+    "span": "2x2",
+    "surfaceStyle": "dark_hero",
+    "cornerRadiusDp": 22,
+    "accentColor": "#7C3AED",
+    "badge": "v9.3 旗舰示例",
+    "visible": true
+  },
+  "inject": [
+    "shizuku",
+    "apps",
+    "media",
+    "wol",
+    "db",
+    "automation",
+    "system",
+    "engine",
+    "network",
+    "files",
+    "notes",
+    "storage",
+    "config",
+    "events",
+    "http",
+    "ui",
+    "transfer",
+    "sync",
+    "clipboard",
+    "security",
+    "ipc"
+  ],
+  "hooks": [
+    "transfer.uploaded",
+    "transfer.downloaded",
+    "clipboard.synced",
+    "note.updated",
+    "engine.state_changed",
+    "webhook.received",
+    "automation.executed",
+    "task.progress",
+    "file.changed",
+    "sync.completed"
+  ],
+  "httpRoutes": {
+    "enabled": true,
+    "staticDir": "web",
+    "defaultPage": "index.html",
+    "allowLanKv": true,
+    "exposeEvents": true
+  },
+  "slots": [
+    {
+      "id": "slot_ctrl",
+      "area": "home_quick_bar",
+      "label": "无线反控/APK",
+      "action": "open_ctrl",
+      "accentColor": "#7C3AED"
+    },
+    {
+      "id": "slot_micro",
+      "area": "home_quick_bar",
+      "label": "相册/收集箱",
+      "action": "open_micro",
+      "accentColor": "#0D9488"
+    },
+    {
+      "id": "slot_sync",
+      "area": "home_quick_bar",
+      "label": "远程开机/协同",
+      "action": "open_sync",
+      "accentColor": "#D97706"
+    }
+  ],
+  "configSchema": [
+    {
+      "key": "defaultScanPort",
+      "label": "默认雷达扫描端口",
+      "type": "number",
+      "default": 8080
+    },
+    {
+      "key": "keepScreenOn",
+      "label": "打开插件时保持屏幕常亮",
+      "type": "boolean",
+      "default": false
+    }
+  ]
+}

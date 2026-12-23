@@ -1,44 +1,59 @@
 {
   "id": "sample.lan_toolbox",
-  "name": "局域网控制台",
-  "version": "4.0.1",
-  "author": "LiteFerry 官方旗舰示例",
-  "summary": "三引擎实时中控、局域网设备雷达、共享文件在线编辑与下载、实时事件瀑布流与跨设备 Web 面板",
+  "name": "轻渡超级工作台",
+  "version": "6.2.0",
+  "minHostVersion": "9.3.0",
+  "author": "LiteFerry 官方",
+  "summary": "v9.3 全栈示例工作台：P0 权限分级/Token 鉴权/敏感授权、P1 统一 SDK 9.3 与 task.progress、P2 WebDAV/递归监听/跨设备同步/插件 IPC。",
   "entry": "index.html",
   "tags": [
-    "三引擎中控",
-    "设备雷达",
-    "在线编辑",
-    "LAN 面板"
+    "无线反控",
+    "APK提取",
+    "相册直出",
+    "远程开机"
   ],
   "card": {
     "span": "2x2",
-    "surfaceStyle": "accent_tint",
-    "accentColor": "#2563EB",
+    "surfaceStyle": "dark_hero",
     "cornerRadiusDp": 22,
-    "badge": "官方插件",
+    "accentColor": "#7C3AED",
+    "badge": "v9.3 旗舰示例",
     "visible": true
   },
   "inject": [
+    "shizuku",
+    "apps",
+    "media",
+    "wol",
+    "db",
+    "automation",
+    "system",
     "engine",
-    "events",
-    "http",
-    "config",
-    "services",
     "network",
     "files",
     "notes",
     "storage",
-    "ui"
+    "config",
+    "events",
+    "http",
+    "ui",
+    "transfer",
+    "sync",
+    "clipboard",
+    "security",
+    "ipc"
   ],
   "hooks": [
     "transfer.uploaded",
     "transfer.downloaded",
-    "transfer.deleted",
+    "clipboard.synced",
     "note.updated",
-    "client.online_changed",
     "engine.state_changed",
-    "config.changed"
+    "webhook.received",
+    "automation.executed",
+    "task.progress",
+    "file.changed",
+    "sync.completed"
   ],
   "httpRoutes": {
     "enabled": true,
@@ -49,52 +64,39 @@
   },
   "slots": [
     {
-      "slot": "launcher.quick_bar",
-      "label": "设备雷达",
-      "badge": "SCAN",
-      "action": "tab:radar"
+      "id": "slot_ctrl",
+      "area": "home_quick_bar",
+      "label": "无线反控/APK",
+      "action": "open_ctrl",
+      "accentColor": "#7C3AED"
     },
     {
-      "slot": "launcher.quick_bar",
-      "label": "实时事件流",
-      "badge": "LIVE",
-      "action": "tab:events"
+      "id": "slot_micro",
+      "area": "home_quick_bar",
+      "label": "相册/收集箱",
+      "action": "open_micro",
+      "accentColor": "#0D9488"
+    },
+    {
+      "id": "slot_sync",
+      "area": "home_quick_bar",
+      "label": "远程开机/协同",
+      "action": "open_sync",
+      "accentColor": "#D97706"
     }
   ],
   "configSchema": [
     {
       "key": "defaultScanPort",
+      "label": "默认雷达扫描端口",
       "type": "number",
-      "label": "默认扫描端口",
-      "description": "进入设备雷达时的默认目标端口（如 8080 / 8088 / 80）",
       "default": 8080
     },
     {
-      "key": "eventFilter",
-      "type": "select",
-      "label": "默认事件过滤",
-      "description": "进入事件瀑布流时默认展示的事件分类",
-      "default": "*",
-      "options": [
-        "*",
-        "transfer.*",
-        "engine.*",
-        "note.*"
-      ]
-    },
-    {
-      "key": "autoListen",
+      "key": "keepScreenOn",
+      "label": "打开插件时保持屏幕常亮",
       "type": "boolean",
-      "label": "实时推送事件总线",
-      "description": "自动接收三大引擎与文件传输实时状态变化",
-      "default": true
-    },
-    {
-      "key": "lanTitle",
-      "type": "string",
-      "label": "局域网 Web 面板标题",
-      "description": "电脑/手机通过 /p/sample.lan_toolbox/ 访问时显示的标题",
-      "default": "轻渡局域网控制台"
+      "default": false
     }
   ]
 }

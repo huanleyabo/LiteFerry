@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * 轻渡 v7.0 插件局域网 HTTP 路由挂载器（/p/<pluginId>/* 与 /api/plugins）。
@@ -35,7 +36,7 @@ public final class PluginHttpRouter {
         }
 
         public static HttpResponse json(int status, JSONObject obj) {
-            String text = status == 200 ? "OK" : (status == 400 ? "Bad Request" : (status == 403 ? "Forbidden" : (status == 404 ? "Not Found" : "Error")));
+            String text = status == 200 ? "OK" : (status == 400 ? "Bad Request" : (status == 401 ? "Unauthorized" : (status == 403 ? "Forbidden" : (status == 404 ? "Not Found" : "Error"))));
             return new HttpResponse(status, text, "application/json; charset=utf-8",
                     obj.toString().getBytes(StandardCharsets.UTF_8));
         }
@@ -69,7 +70,7 @@ public final class PluginHttpRouter {
         JSONObject resp = new JSONObject();
         try {
             resp.put("ok", true);
-            resp.put("sdkVersion", "7.0.0");
+            resp.put("sdkVersion", "9.3.5");
             resp.put("plugins", arr);
         } catch (Throwable ignored) {}
         return HttpResponse.json(200, resp);
@@ -77,6 +78,22 @@ public final class PluginHttpRouter {
 
     public static HttpResponse handlePluginRoute(Context ctx, String method, String path,
                                                  String bodyText, int port, int onlineCount) {
+        return handlePluginRoute(ctx, method, path, bodyText, null, null, port, onlineCount);
+    }
+
+    private static boolean isSensitiveApiPath(String subPath, String method) {
+        if (subPath.startsWith("api/shizuku/")) return true;
+        if ("api/clipboard".equals(subPath)) return true;
+        if ("api/apps/extract".equals(subPath)) return true;
+        if ("api/wol".equals(subPath) && "POST".equals(method)) return true;
+        if ("api/kv".equals(subPath) && "POST".equals(method)) return true;
+        if ("api/notes".equals(subPath) && "POST".equals(method)) return true;
+        return false;
+    }
+
+    public static HttpResponse handlePluginRoute(Context ctx, String method, String path,
+                                                 String bodyText, Map<String, String> headers,
+                                                 Map<String, String> query, int port, int onlineCount) {
         // path starts with "/p/"
         String rest = path.substring(3);
         int slash = rest.indexOf('/');
@@ -92,6 +109,24 @@ public final class PluginHttpRouter {
             return errJson(403, "该插件未启用局域网 HTTP 路由挂载");
         }
 
+        // v9.3 P0：外网穿透全 API 强鉴权 + 局域网敏感 API Token 鉴权
+        if (subPath.startsWith("api/")) {
+            boolean external = PluginSecurityManager.isExternalTunnelRequest(headers);
+            boolean needAuth = external || (PluginSecurityManager.isLanTokenRequired(ctx) && isSensitiveApiPath(subPath, method));
+            if (needAuth && !PluginSecurityManager.isValidHttpToken(ctx, headers, query)) {
+                JSONObject err = new JSONObject();
+                try {
+                    err.put("ok", false);
+                    err.put("code", PluginSecurityManager.ERR_AUTH_REQUIRED);
+                    err.put("externalTunnel", external);
+                    err.put("error", external
+                            ? "检测到外网穿透访问，必须在请求头 X-LiteFerry-Token 或 URL 参数 ?token= 中提供有效 API Token"
+                            : "该敏感局域网接口需要认证：请提供 X-LiteFerry-Token 或 ?token=（或在安全设置中关闭局域网强校验）");
+                } catch (Throwable ignored) {}
+                return HttpResponse.json(401, err);
+            }
+        }
+
         // 内置插件 API 端点
         if ("api/meta".equals(subPath) && "GET".equals(method)) {
             JSONObject obj = new JSONObject();
@@ -103,7 +138,7 @@ public final class PluginHttpRouter {
                 obj.put("author", plugin.author);
                 obj.put("summary", plugin.summary);
                 obj.put("hostVersion", pm.getBridge().getHostVersion());
-                obj.put("sdkVersion", "7.0.0");
+                obj.put("sdkVersion", "9.3.5");
                 obj.put("port", port);
                 obj.put("onlineCount", onlineCount);
                 obj.put("config", pm.getPluginConfigJson(plugin));
@@ -114,6 +149,172 @@ public final class PluginHttpRouter {
                 obj.put("urls", urls);
             } catch (Throwable ignored) {}
             return HttpResponse.json(200, obj);
+        }
+
+        // v9.0 手机相册免拷贝直出 & 媒体流
+        if ("api/gallery".equals(subPath) && "GET".equals(method)) {
+            try {
+                return HttpResponse.json(200, new JSONObject(
+                        PluginDeviceMediaEngine.listGalleryJson(ctx, plugin.id, "image", 48)));
+            } catch (Throwable e) {
+                return errJson(500, "读取手机相册失败");
+            }
+        }
+        if ("api/gallery/videos".equals(subPath) && "GET".equals(method)) {
+            try {
+                return HttpResponse.json(200, new JSONObject(
+                        PluginDeviceMediaEngine.listGalleryJson(ctx, plugin.id, "video", 24)));
+            } catch (Throwable e) {
+                return errJson(500, "读取手机视频失败");
+            }
+        }
+        if (subPath.startsWith("api/media/") && "GET".equals(method)) {
+            String mediaKey = subPath.substring("api/media/".length());
+            PluginDeviceMediaEngine.MediaBytes mb = PluginDeviceMediaEngine.readMediaBytes(ctx, mediaKey);
+            if (mb == null) return errJson(404, "媒体文件不存在或无权限读取");
+            return new HttpResponse(200, "OK", mb.mime, mb.data);
+        }
+
+        // v9.0 跨设备剪贴板双向镜像
+        if ("api/clipboard".equals(subPath)) {
+            if ("GET".equals(method)) {
+                JSONObject obj = new JSONObject();
+                try {
+                    obj.put("ok", true);
+                    obj.put("text", pm.getBridge().readClipboardText());
+                } catch (Throwable ignored) {}
+                return HttpResponse.json(200, obj);
+            } else if ("POST".equals(method)) {
+                try {
+                    JSONObject req = new JSONObject(bodyText != null && !bodyText.isEmpty() ? bodyText : "{}");
+                    String txt = req.optString("text", "");
+                    pm.getBridge().copyText("电脑推送", txt);
+                    JSONObject ev = new JSONObject();
+                    ev.put("length", txt.length());
+                    ev.put("preview", txt.length() > 40 ? txt.substring(0, 40) : txt);
+                    PluginEventBus.getInstance().emit("clipboard.synced", "lan_http", ev);
+                    JSONObject resp = new JSONObject();
+                    resp.put("ok", true);
+                    resp.put("length", txt.length());
+                    return HttpResponse.json(200, resp);
+                } catch (Throwable e) {
+                    return errJson(400, "写入手机剪贴板失败");
+                }
+            }
+            return errJson(405, "不支持的请求方法");
+        }
+
+        // v9.0 已安装应用列表与免 Root 一键提取 APK
+        if ("api/apps".equals(subPath) && "GET".equals(method)) {
+            try {
+                return HttpResponse.json(200, new JSONObject(
+                        PluginDeviceMediaEngine.listInstalledAppsJson(ctx, false)));
+            } catch (Throwable e) {
+                return errJson(500, "读取应用列表失败");
+            }
+        }
+        if ("api/apps/extract".equals(subPath) && "POST".equals(method)) {
+            try {
+                JSONObject req = new JSONObject(bodyText != null && !bodyText.isEmpty() ? bodyText : "{}");
+                String pkg = req.optString("packageName", "");
+                return HttpResponse.json(200, new JSONObject(
+                        PluginDeviceMediaEngine.extractApkJson(ctx, pkg)));
+            } catch (Throwable e) {
+                return errJson(400, "提取 APK 失败");
+            }
+        }
+
+        // v9.0 Shizuku / Root 无线反控（截屏 / 输入 / 按键 / 命令）
+        if ("api/shizuku/status".equals(subPath) && "GET".equals(method)) {
+            try { return HttpResponse.json(200, new JSONObject(PluginShizukuEngine.getStatusJson(ctx))); }
+            catch (Throwable e) { return errJson(500, e.getMessage()); }
+        }
+        if ("api/shizuku/screenshot".equals(subPath) && "POST".equals(method)) {
+            try { return HttpResponse.json(200, new JSONObject(PluginShizukuEngine.captureScreenshotJson(ctx))); }
+            catch (Throwable e) { return errJson(500, e.getMessage()); }
+        }
+        if ("api/shizuku/input".equals(subPath) && "POST".equals(method)) {
+            try {
+                JSONObject req = new JSONObject(bodyText != null && !bodyText.isEmpty() ? bodyText : "{}");
+                return HttpResponse.json(200, new JSONObject(PluginShizukuEngine.inputTextJson(ctx, req.optString("text", ""))));
+            } catch (Throwable e) { return errJson(400, e.getMessage()); }
+        }
+        if ("api/shizuku/key".equals(subPath) && "POST".equals(method)) {
+            try {
+                JSONObject req = new JSONObject(bodyText != null && !bodyText.isEmpty() ? bodyText : "{}");
+                return HttpResponse.json(200, new JSONObject(PluginShizukuEngine.keyEventJson(ctx, req.optInt("code", 4))));
+            } catch (Throwable e) { return errJson(400, e.getMessage()); }
+        }
+        if ("api/shizuku/tap".equals(subPath) && "POST".equals(method)) {
+            try {
+                JSONObject req = new JSONObject(bodyText != null && !bodyText.isEmpty() ? bodyText : "{}");
+                return HttpResponse.json(200, new JSONObject(PluginShizukuEngine.tapJson(ctx, req.optInt("x", 0), req.optInt("y", 0))));
+            } catch (Throwable e) { return errJson(400, e.getMessage()); }
+        }
+        if ("api/shizuku/exec".equals(subPath) && "POST".equals(method)) {
+            try {
+                JSONObject req = new JSONObject(bodyText != null && !bodyText.isEmpty() ? bodyText : "{}");
+                return HttpResponse.json(200, new JSONObject(PluginShizukuEngine.execCommandJson(ctx, req.optString("command", ""))));
+            } catch (Throwable e) { return errJson(400, e.getMessage()); }
+        }
+
+        // v9.0 Wake-on-LAN 远程开机电脑
+        if ("api/wol".equals(subPath)) {
+            if ("GET".equals(method)) {
+                try { return HttpResponse.json(200, new JSONObject(PluginDbEngine.getInstance(ctx).listWolDevicesJson())); }
+                catch (Throwable e) { return errJson(500, e.getMessage()); }
+            } else if ("POST".equals(method)) {
+                try {
+                    JSONObject req = new JSONObject(bodyText != null && !bodyText.isEmpty() ? bodyText : "{}");
+                    return HttpResponse.json(200, new JSONObject(PluginDbEngine.sendMagicPacketJson(
+                            ctx, req.optString("mac", ""), req.optString("broadcast", ""), req.optInt("port", 9))));
+                } catch (Throwable e) { return errJson(400, e.getMessage()); }
+            }
+            return errJson(405, "不支持的请求方法");
+        }
+
+        if ("api/device".equals(subPath) && "GET".equals(method)) {
+            try {
+                return HttpResponse.json(200, new JSONObject(pm.getBridge().getDeviceStatsJson()));
+            } catch (Throwable e) {
+                return errJson(500, "读取设备状态失败");
+            }
+        }
+
+        if ("api/webhook".equals(subPath)) {
+            if (!"POST".equals(method) && !"GET".equals(method)) {
+                return errJson(405, "Webhook 仅支持 GET 或 POST");
+            }
+            try {
+                JSONObject payload = new JSONObject();
+                String message = "外部触发 Webhook";
+                if (bodyText != null && !bodyText.trim().isEmpty()) {
+                    try {
+                        JSONObject parsed = new JSONObject(bodyText);
+                        payload.put("data", parsed);
+                        message = parsed.optString("message",
+                                parsed.optString("text",
+                                        parsed.optString("title", bodyText.trim())));
+                    } catch (Throwable ignored) {
+                        payload.put("raw", bodyText.trim());
+                        message = bodyText.trim();
+                    }
+                }
+                payload.put("pluginId", plugin.id);
+                payload.put("method", method);
+                payload.put("message", message);
+                PluginEventBus.getInstance().emit("webhook.received", "lan_webhook", payload);
+
+                JSONObject resp = new JSONObject();
+                resp.put("ok", true);
+                resp.put("received", true);
+                resp.put("pluginId", plugin.id);
+                resp.put("event", "webhook.received");
+                resp.put("message", message);
+                return HttpResponse.json(200, resp);
+            } catch (Throwable e) {
+                return errJson(500, "Webhook 处理失败: " + e.getMessage());
+            }
         }
 
         if ("api/files".equals(subPath) && "GET".equals(method)) {

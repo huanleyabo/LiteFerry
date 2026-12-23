@@ -18,13 +18,13 @@ if [ "$ARCH" = "32" ]; then
   MIN_API="21"
   MANIFEST="AndroidManifest_32bit.xml"
   V1_SIGN="true"
-  OUT_APK="LiteFerry_v7.1.1_arm32.apk"
+  OUT_APK="LiteFerry_v9.3.5_arm32.apk"
 else
   ABI="arm64-v8a"
   MIN_API="26"
   MANIFEST="AndroidManifest.xml"
   V1_SIGN="false"
-  OUT_APK="LiteFerry_v7.1.1_arm64.apk"
+  OUT_APK="LiteFerry_v9.3.5_arm64.apk"
 fi
 
 BUILD="build_${ABI}"

@@ -1,15 +1,10 @@
 package com.liteferry.app.plugin;
 
 import android.app.Activity;
+import android.net.Uri;
 
 /**
- * 轻渡宿主传输能力桥接接口（v6.1 六大分类能力）。
- * 1. engine  : 三大传输引擎状态读取与启停控制
- * 2. network : 局域网网卡信息、TCP 端口探测、子网设备扫描、无跨域 HTTP 请求
- * 3. files   : 轻渡共享目录文件列举、文本读写与删除
- * 4. notes   : 跨设备实时共享便签读写与删除
- * 5. storage : 插件独立持久化 KV 存储
- * 6. ui      : 主题同步、原生二维码分享卡、剪贴板读写、触感与外链跳转
+ * 轻渡宿主传输与系统能力桥接接口（v8.0 十二大分类能力）。
  */
 public interface HostTransportBridge {
     // --- Host & Meta ---
@@ -29,7 +24,7 @@ public interface HostTransportBridge {
     String scanSubnetPortsJson(int port, int timeoutMs);
     String httpFetchJson(String url, String method, String headersJson, String body);
 
-    // --- 3. Shared Files ---
+    // --- 3. Shared Files (v8.0 Pro) ---
     String getSharedStorageInfoJson();
     String listSharedFilesJson(String subPath);
     String readSharedTextJson(String relPath);
@@ -37,6 +32,12 @@ public interface HostTransportBridge {
     String deleteSharedFileJson(String relPath);
     String mkdirSharedJson(String relPath);
     String renameSharedJson(String relPath, String newName);
+    String zipSharedJson(String pathsJson, String targetZipRel);
+    String unzipSharedJson(String zipRel, String targetDirRel);
+    String moveSharedJson(String srcRel, String dstRel);
+    String copySharedJson(String srcRel, String dstRel);
+    String shareSharedFileJson(Activity activity, String relPath);
+    String importPickedUriJson(Uri uri);
 
     // --- 4. Shared Notes ---
     String listNotesJson();
@@ -57,4 +58,10 @@ public interface HostTransportBridge {
     String readClipboardText();
     void showToast(String message);
     void openExternalUrl(Activity activity, String url);
+
+    // --- 7. System & Hardware (v8.0) ---
+    String getDeviceStatsJson();
+    String notifySystemJson(String title, String body);
+    void vibrateDevice(long durationMs);
+    void shareText(Activity activity, String title, String text);
 }

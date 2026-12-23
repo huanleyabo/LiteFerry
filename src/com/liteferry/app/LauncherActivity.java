@@ -384,7 +384,9 @@ public class LauncherActivity extends Activity {
                 rLp.bottomMargin = (int) (14 * dp);
                 row.setLayoutParams(rLp);
 
-                LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+                int minSquareH = (int) (136 * dp);
+                card.setMinimumHeight(minSquareH);
+                LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
                 card.setLayoutParams(leftLp);
                 row.addView(card);
 
@@ -394,7 +396,8 @@ public class LauncherActivity extends Activity {
 
                 if (pos + 1 < visIdx.size() && specs[visIdx.get(pos + 1)].span == PluginCardSpec.Span.SPAN_1X1) {
                     LinearLayout rightCard = cards[visIdx.get(pos + 1)];
-                    rightCard.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                    rightCard.setMinimumHeight(minSquareH);
+                    rightCard.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                     row.addView(rightCard);
                     pos += 2;
                 } else {
@@ -405,6 +408,7 @@ public class LauncherActivity extends Activity {
                 }
                 containerBuiltInPlugins.addView(row);
             } else {
+                card.setMinimumHeight(0);
                 LinearLayout.LayoutParams fullLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 fullLp.bottomMargin = (int) (16 * dp);
@@ -584,8 +588,10 @@ public class LauncherActivity extends Activity {
                 rLp.bottomMargin = (int) (14 * dp);
                 row.setLayoutParams(rLp);
 
+                int minSquareH = (int) (132 * dp);
                 View left = buildExternalPluginCardView(cur, pm, p, elev, dp, true);
-                left.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                left.setMinimumHeight(minSquareH);
+                left.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 row.addView(left);
 
                 View gap = new View(this);
@@ -594,7 +600,8 @@ public class LauncherActivity extends Activity {
 
                 if (i + 1 < visibleList.size() && visibleList.get(i + 1).cardSpec.span == PluginCardSpec.Span.SPAN_1X1) {
                     View right = buildExternalPluginCardView(visibleList.get(i + 1), pm, p, elev, dp, true);
-                    right.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                    right.setMinimumHeight(minSquareH);
+                    right.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                     row.addView(right);
                     i += 2;
                 } else {

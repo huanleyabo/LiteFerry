@@ -2,69 +2,61 @@
   <img src="docs/icon.png" width="96" height="96" alt="轻渡 LiteFerry Icon" />
 </p>
 
-<h1 align="center">轻渡 (LiteFerry)</h1>
+<h1 align="center">轻渡 (LiteFerry) v9.3.5</h1>
 
 <p align="center">
-  <strong>插件即本体 · 极速快传 × 掌上 NAS × 外网穿透 · 纯 Java 零框架 Android 传输中枢</strong><br/>
-  一台 Android 手机即可化身为局域网快传站、多协议私人 NAS、无公网 IP 外网穿透节点与可扩展插件宿主。
+  <strong>插件即本体 · 极速快传 × 掌上 NAS × 外网穿透 · 纯 Java 零框架 Android 传输与插件宿主</strong><br/>
+  一台 Android 手机即可化身为局域网快传站、多协议私人 NAS、外网穿透节点与安全可控的 `.lfp` 插件平台。
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v7.1.1-111113?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-v9.3.5-111113?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/Android-5.0%2B_(arm32)_%7C_8.0%2B_(arm64)-16A34A?style=flat-square" alt="Android" />
-  <img src="https://img.shields.io/badge/Plugin_SDK-v7.1_(44%2B_APIs)-2563EB?style=flat-square" alt="Plugin SDK" />
+  <img src="https://img.shields.io/badge/Plugin_SDK-v9.3_(apiLevel_4_%7C_134_APIs)-2563EB?style=flat-square" alt="Plugin SDK" />
   <img src="https://img.shields.io/badge/License-Apache--2.0-71717A?style=flat-square" alt="Apache License 2.0" />
 </p>
 
-> QQ交流群：1138027065
-
-> [!WARNING]
-> **预览版（Preview）**：v7.1.1 为插件系统预览版本，尚未发布正式签名 APK。
-> 本仓库提供完整源码、双架构清单与构建脚本，可自行编译 32/64 位安装包。
-
 ---
 
-## 核心架构：「插件即本体」（v7.1）
+## 核心能力全景（v9.3.5）
 
-轻渡 v7.x 参考 **DSH（deepseek-harness）** 的微内核与扩展架构，将三大核心引擎与外部 `.lfp` 插件统一纳入同一套宿主体系：
-
-1. **极速快传（Fast Transfer）**：免装扫码直连、零流量热点与局域网多线程 HTTP/1.1 满速收发原图大文件、多条共享便签双向同步。
+1. **极速快传（Fast Transfer）**：免装扫码直连、局域网/热点多线程 HTTP/1.1 原画质收发大文件、多条共享便签双向同步。
 2. **掌上 NAS（Pocket NAS）**：整机存储挂载为局域网私人 NAS，内置 WebDAV / SMB2 / FTP / FTPS / SFTP 多协议服务。
-3. **外网穿透（NAT Tunneling）**：无公网 IP 随时外网访问快传与 NAS，支持 Cloudflare 固定域名 / TryCloudflare 与 bore TCP。
-4. **开放插件生态（`.lfp`）**：
-   - **10 大类 44+ 宿主 SDK 接口**：`engine` / `events` / `http` / `config` / `services` / `network` / `files` / `notes` / `storage` / `ui`。
-   - **全链路事件瀑布流（`PluginEventBus`）**：实时推送三大引擎状态变更、文件上传/下载/删除/重命名、共享便签与配置变更事件。
-   - **局域网 HTTP 路由挂载（`/p/<pluginId>/*`）**：开启极速快传后，插件自动挂载至局域网 Web 地址，内置 `/api/meta`、`/api/files`、`/api/notes`、`/api/events`、`/api/kv`。
-   - **声明式配置表单（`configSchema`）与首页 UI 槽位（`slots`）**：无需手写设置页，插件中心自动生成轻渡风格底部抽屉表单；支持向首页注入快捷胶囊入口。
+3. **外网穿透（NAT Tunneling）**：无公网 IP 随时外网访问快传、NAS 与插件微应用，支持 Cloudflare Tunnel 与 bore TCP。
+4. **「插件即本体」`.lfp` 平台（SDK v9.3 / `apiLevel: 4`）**：
+   - **P0 安全体系**：`normal` / `elevated` / `dangerous` 三级权限分级、`manifest.json` 声明权限强校验、Shell/截屏/剪贴板原生交互式授权弹窗、局域网敏感接口与外网穿透全链路 Token 鉴权（`X-LiteFerry-Token` / `Bearer` / `?token=`）。
+   - **P1 SDK 规范**：`LiteFerry.file === LiteFerry.files` 零分叉统一、统一 `{ ok, code, data, error }` Promise 返回与 8 类错误码、统一 `task.progress` 任务进度事件、`LiteFerry.compat` 版本与能力探测。
+   - **P2 能力增强**：WebDAV 真实 `PROPFIND`/`GET`/`PUT` 远程存储、多目录递归文件监听、跨设备远端轻渡节点文件同步、插件间 IPC 服务调用（`LiteFerry.ipc`）、周期定时与低电量自动化触发器。
+   - **杀手级硬件与文件引擎**：Shizuku/Root 无线反控与实时看屏、免 Root 一键提取 APK、手机真实相册免拷贝直出、Wake-on-LAN 远程开机、SQLite 文档数据库、文件哈希/查重/批量处理/内容搜索与断点续传队列。
 
 ---
 
-## 插件开发与官方范例
+## 目录结构
 
-- 完整插件开发文档：[`docs/PLUGIN_DEV_GUIDE.md`](docs/PLUGIN_DEV_GUIDE.md)
-- 官方旗舰插件源码（局域网控制台 v4.0.1）：[`examples/lan_toolbox/`](examples/lan_toolbox/)
-
----
-
-## 本地构建（双架构 APK）
-
-需要安装 JDK 8+、Android SDK（Build-Tools `34.0.0` + Platform `android-34`）以及 `7z`：
-
-```bash
-export ANDROID_SDK_ROOT=/path/to/android-sdk
-export KEYSTORE_PATH=/path/to/your_release.jks
-export KEYSTORE_ALIAS=your_alias
-export KEYSTORE_PASS=your_password
-
-# 构建 64 位版本（arm64-v8a，Android 8.0+）
-./build_apk.sh 64
-
-# 构建 32 位怀旧兼容版（armeabi-v7a，Android 5.0+，v1+v2+v3 签名）
-./build_apk.sh 32
+```text
+LiteFerry/
+├── AndroidManifest.xml             # 64 位清单（arm64-v8a, Android 8.0+）
+├── AndroidManifest_32bit.xml       # 32 位清单（armeabi-v7a, Android 5.0+）
+├── build_apk.sh                    # 无 Gradle 纯 Android SDK 一键构建脚本
+├── proguard-rules.pro              # R8 规则（完整保留 @JavascriptInterface 注解）
+├── src/com/liteferry/app/          # 核心引擎与插件宿主 Java 源码
+├── assets/sample_plugins/          # 预置旗舰示例插件 lan_toolbox.lfp (v6.2.0)
+├── examples/lan_toolbox/           # 旗舰示例插件完整未打包源码（可直接修改学习）
+└── docs/PLUGIN_DEV_GUIDE.md        # 轻渡 v9.3.5 插件 SDK 架构与安全开发手册
 ```
 
 ---
 
-## 开源协议
+## 一键编译
 
-本项目基于 [Apache License 2.0](LICENSE) 开源，第三方依赖声明见 [NOTICE](NOTICE)。
+需准备 Android SDK（Build-Tools 34.0.0 & Platform android-34）与 JDK 17+：
+
+```bash
+# 编译 64 位 APK（推荐主流设备）
+ANDROID_SDK_ROOT=/path/to/android-sdk ./build_apk.sh 64
+
+# 编译 32 位兼容 APK（旧设备 Android 5.0+）
+ANDROID_SDK_ROOT=/path/to/android-sdk ./build_apk.sh 32
+```
+
+完整插件开发接口、权限声明与安全鉴权说明请查阅 [`docs/PLUGIN_DEV_GUIDE.md`](docs/PLUGIN_DEV_GUIDE.md)。

@@ -1,110 +1,49 @@
-# 轻渡（LiteFerry）v7.1 插件制作完整指南
+# 轻渡（LiteFerry）v9.3.5 插件开发完整手册
 
-轻渡 v7.1 采用参考 **DSH（deepseek-harness）** 的「**插件即本体**」架构：三大内置引擎（极速快传、掌上 NAS、外网穿透）与外部 `.lfp` 插件共享统一的元数据、首页卡片定制、声明式配置表单、实时事件瀑布流与局域网 HTTP 路由体系。
-
-用纯 **HTML + CSS + JavaScript**（零构建工具、零编译环境），3 分钟即可做出一个同时运行在**手机端**与**局域网浏览器端**的跨设备插件。
+**宿主版本**：`v9.3.5`（`versionCode: 233`）  
+**SDK 版本**：`9.3.5`（`apiLevel: 4`，共 21 大命名空间、134 个原生桥接接口）  
+**插件包格式**：`.lfp`（标准 ZIP 归档，根目录必须包含 `manifest.json` 与入口 HTML）
 
 ---
 
-## 1. 快速上手：3 分钟做第一个插件
+## 一、快速上手：插件包结构与 `manifest.json`
 
-### 目录结构
-新建一个文件夹 `hello_plugin/`，放 2 个文件（如需局域网电脑端访问，再加一个 `web/` 目录）：
-
+### 1. 标准目录结构
 ```text
-hello_plugin/
-├── plugin.json        # 必需：插件清单、卡片样式、声明式配置、槽位与路由
-├── index.html         # 必需：手机端 WebView 入口页面
-└── web/               # 可选：局域网 /p/<id>/ 静态挂载目录
-    └── index.html     # 同一 Wi-Fi 下电脑/手机浏览器直接打开的 Web 面板
+my_plugin.lfp (ZIP)
+├── manifest.json       # 插件元信息、权限声明、首页卡片与微应用路由配置
+├── index.html          # 手机端插件 UI（注入 window.LiteFerry SDK）
+└── web/                # 可选：局域网/外网穿透浏览器访问的静态 Web UI
+    └── index.html
 ```
 
-### 最小 `plugin.json`
+### 2. 完整 `manifest.json` 规范
 ```json
 {
-  "id": "com.example.hello",
-  "name": "我的第一个插件",
+  "id": "com.example.my_plugin",
+  "name": "我的轻渡插件",
   "version": "1.0.0",
+  "minHostVersion": "9.3.5",
   "author": "你的名字",
-  "summary": "读取本机局域网 IP 并一键生成扫码卡片",
+  "summary": "一句话说明插件核心能力",
   "entry": "index.html",
-  "tags": ["入门示例", "局域网"],
+  "tags": ["效率", "局域网"],
   "card": {
     "span": "2x1",
-    "surfaceStyle": "accent_tint",
-    "accentColor": "#2563EB",
+    "surfaceStyle": "dark_hero",
     "cornerRadiusDp": 22,
-    "badge": "自定义插件",
-    "visible": true
-  }
-}
-```
-
-### 最小 `index.html`
-```html
-<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
-<style>
-  body { margin: 0; padding: 16px; background: var(--lf-bg); color: var(--lf-text); font-family: sans-serif; }
-  .card { background: var(--lf-card); border: 1px solid var(--lf-border); border-radius: var(--lf-radius); padding: 16px; }
-  button { margin-top: 12px; padding: 10px 16px; border: none; border-radius: 12px; background: var(--lf-accent); color: #fff; font-weight: 700; }
-</style>
-</head>
-<body>
-  <div class="card">
-    <h3 style="margin:0 0 8px">你好，轻渡插件！</h3>
-    <div id="info">正在读取网络状态...</div>
-    <button onclick="shareQr()">弹出局域网二维码</button>
-  </div>
-<script>
-  function init(LF) {
-    var net = LF.network.getInfo();
-    var st = LF.engine.getStatus();
-    document.getElementById('info').textContent =
-      '本机 IP：' + net.localIp + ' · 快传状态：' + (st.fastTransfer.running ? '运行中' : '未启动');
-  }
-  function shareQr() {
-    var net = window.LiteFerry.network.getInfo();
-    window.LiteFerry.ui.showQrCard('HELLO', '局域网地址', 'http://' + net.localIp + ':8080', '扫码体验轻渡插件', '#2563EB');
-  }
-  // v7.1 已在 <head> 同步注入 window.LiteFerry，同时兼容回调写法
-  if (window.LiteFerry) init(window.LiteFerry);
-  else window.onLiteFerryReady = init;
-</script>
-</body>
-</html>
-```
-
-### 打包与导入
-将 `hello_plugin/` 内的文件打成标准 ZIP 压缩包，把后缀 `.zip` 改为 **`.lfp`**（注意 `plugin.json` 要在压缩包根目录，或仅嵌套一层文件夹，解压体积上限 32 MB）。  
-在手机端打开 **轻渡 → 插件中心 → 导入 `.lfp` 插件** 即可立即生效。
-
----
-
-## 2. `plugin.json` 完整清单规范（v7.1）
-
-```json
-{
-  "id": "com.example.lan_console",
-  "name": "局域网控制台",
-  "version": "1.0.0",
-  "author": "开发者",
-  "summary": "插件功能简介",
-  "entry": "index.html",
-  "tags": ["标签1", "标签2"],
-  "card": {
-    "span": "2x2",
-    "surfaceStyle": "accent_tint",
     "accentColor": "#2563EB",
-    "cornerRadiusDp": 22,
-    "badge": "扩展插件",
+    "badge": "自定义",
     "visible": true
   },
-  "inject": ["engine", "events", "http", "config", "services", "network", "files", "notes", "storage", "ui"],
-  "hooks": ["transfer.uploaded", "transfer.downloaded", "engine.state_changed", "note.updated", "config.changed"],
+  "inject": [
+    "engine", "network", "http", "files", "transfer", "sync",
+    "storage", "security", "compat", "ipc", "events", "notes",
+    "config", "db", "automation", "system", "ui"
+  ],
+  "hooks": [
+    "transfer.uploaded", "file.changed", "task.progress", "sync.completed"
+  ],
   "httpRoutes": {
     "enabled": true,
     "staticDir": "web",
@@ -114,156 +53,198 @@ hello_plugin/
   },
   "slots": [
     {
-      "slot": "launcher.quick_bar",
-      "label": "设备雷达",
-      "badge": "SCAN",
-      "action": "tab:radar"
+      "id": "slot_quick",
+      "area": "home_quick_bar",
+      "label": "快捷入口",
+      "action": "open_quick",
+      "accentColor": "#2563EB"
     }
   ],
   "configSchema": [
     {
-      "key": "defaultScanPort",
-      "type": "number",
-      "label": "默认扫描端口",
-      "description": "雷达页面默认扫描的端口",
-      "default": 8080
-    },
-    {
-      "key": "eventFilter",
-      "type": "select",
-      "label": "默认事件过滤",
-      "default": "*",
-      "options": ["*", "transfer.*", "engine.*", "note.*"]
-    },
-    {
-      "key": "autoListen",
+      "key": "keepScreenOn",
+      "label": "保持屏幕常亮",
       "type": "boolean",
-      "label": "实时监听事件流",
-      "default": true
-    },
-    {
-      "key": "lanTitle",
-      "type": "string",
-      "label": "局域网面板标题",
-      "default": "轻渡控制台"
+      "default": false
     }
   ]
 }
 ```
 
-### 关键配置项说明
-- **`id`**：插件唯一标识，**不能**以保留前缀 `core.` 开头，建议用反向域名（如 `com.yourname.tool`）。
-- **`card.span`**：`"1x1"`（双列方卡）、`"2x1"`（通栏紧凑卡）、`"2x2"`（通栏大卡，自带原生 CTA 胶囊和 3D 液态玻璃倾斜动效）。
-- **`card.surfaceStyle`**：`"dark_hero"`（深色 Hero）、`"matte_solid"`（跟随主题实色卡）、`"liquid_glass"`（液态玻璃）、`"accent_tint"`（强调色淡彩）。
-- **`configSchema`**：支持 `string`、`number`、`boolean`（自动渲染原生 `GlassSwitch`）、`select`（自动渲染胶囊单选）。用户在「插件中心 → 配置」保存后，宿主会自动持久化并广播 `config.changed` 事件。
-- **`slots`**：目前支持 `"launcher.quick_bar"`，在首页扩展区顶部生成横向快捷胶囊；点击后宿主将 `action` 透传给插件，插件通过 `LiteFerry.ui.getLaunchParams().slotAction` 读取并跳转对应标签页。
-- **`httpRoutes`**：设为 `enabled: true` 后，只要极速快传运行中，插件自动挂载至 `http://<LAN_IP>:<PORT>/p/<pluginId>/`。
+### 3. 启动生命周期与主题变量
+宿主会在文档加载时注入 `window.LiteFerry` 与实时深浅色 CSS 变量（`--lf-bg`、`--lf-card`、`--lf-border`、`--lf-text`、`--lf-sub`、`--lf-accent`、`--lf-pill`、`--lf-radius`），并触发 `window.onLiteFerryReady(LF)`：
+
+```html
+<script>
+  window.onLiteFerryReady = function (LF) {
+    console.log('SDK:', LF.sdkVersion, 'apiLevel:', LF.apiLevel);
+    if (!LF.compat.require(4).ok) {
+      LF.ui.toast('请升级轻渡至 v9.3.5 及以上');
+    }
+  };
+</script>
+```
 
 ---
 
-## 3. 主题 CSS 变量（自动同步轻渡深浅主题）
+## 二、P0 安全体系与权限分级
 
-宿主在 `<head>` 同步注入以下 CSS 变量与 `data-theme="light|dark"` 属性，直接使用即可无缝融入轻渡视觉：
+### 1. 三级权限模型
 
-| CSS 变量 | 含义 |
-| :--- | :--- |
-| `--lf-bg` | 页面主背景色 |
-| `--lf-card` | 卡片底色 |
-| `--lf-border` | 卡片边框色 |
-| `--lf-text` | 主文字色 |
-| `--lf-sub` | 次要说明文字色 |
-| `--lf-accent` | 全局主题强调色 |
-| `--lf-pill` | 胶囊 / 次级按钮底色 |
-| `--lf-radius` | 全局卡片圆角（如 `22px`） |
-
----
-
-## 4. `window.LiteFerry` SDK v7.1 全量接口（10 大类 · 44+ API）
-
-### 4.1 `LiteFerry.engine` — 三大传输引擎控制
-- `getStatus()` → 返回嵌套状态对象：
-  - `fastTransfer`: `{ running, port, onlineUsers, url }`
-  - `pocketNas`: `{ running, http, httpPort, ftp, ftpPort, ftps, ftpsPort, sftp, sftpPort, smb, smbPort, readOnly, uploadBytes, downloadBytes, url }`
-  - `natTunnel`: `{ running, mode, summary, tcpServerIp, liveUrls }`
-- `startFastTransfer()` / `stopFastTransfer()`
-- `startPocketNas()` / `stopPocketNas()`
-- `openTunnel(port)`：打开外网穿透页并自动预填本地目标端口
-- `openBuiltIn(pluginId)`：跳转内置核心页（`core.fast_transfer` / `core.pocket_nas` / `core.nat_tunnel`）
-
-### 4.2 `LiteFerry.events` — 全链路实时事件瀑布流
-- `on(pattern, handler)` → 订阅实时事件，返回 `dispose()` 退订函数（页面关闭时宿主自动回收）。支持 `"*"`、前缀通配符（如 `"transfer.*"` / `"engine.*"`）或精确事件名。
-- `history(limit)` → 获取最近事件历史（Ring Buffer 最多保留 120 条）。
-- `emit(name, payload)` → 广播自定义跨插件事件。
-- **内置标准事件**：
-  - `transfer.uploaded` / `transfer.downloaded` / `transfer.deleted` / `transfer.renamed`
-  - `engine.state_changed`（覆盖快传、掌上 NAS 与外网穿透三引擎）
-  - `client.online_changed`
-  - `note.updated`
-  - `config.changed` / `plugin.installed` / `plugin.uninstalled` / `plugin.kv_updated`
-
-### 4.3 `LiteFerry.http` — 局域网 HTTP 路由挂载信息
-- `getMountInfo()` → `{ declared, serverRunning, mounted, port, path, baseUrl, metaUrl, eventsUrl, kvUrl, urls }`
-
-### 4.4 `LiteFerry.config` — 声明式配置读写
-- `getAll()`：返回合并 `configSchema` 默认值与用户保存值的配置对象
-- `get(key, defaultValue)`
-- `set(key, value)`：写入配置并触发 `config.changed`
-- `reset()`：重置为 `configSchema` 默认值
-
-### 4.5 `LiteFerry.services` — 服务注册表
-- `getRegistry()` → `{ sdkVersion, services: { engine, network, files, notes, storage, config, events, http, ui }, eventListeners, externalPlugins }`
-- `getInjected()` → 返回当前插件声明的 `inject` 数组
-
-### 4.6 `LiteFerry.network` — 局域网探测与无跨域 HTTP（异步 Promise）
-- `getInfo()` → `{ localIp, interfaces: [{ name, ip }], vpnActive }`
-- `checkPort(host, port, timeoutMs)` → `Promise<{ open, host, port, latencyMs }>`
-- `scanSubnetPorts(port, timeoutMs)` → `Promise<{ ok, subnet, port, hosts: [{ host, port, latencyMs }] }>`
-- `httpFetch(url, { method, headers, body })` → `Promise<{ ok, status, body, error }>`（原生代理，无浏览器 CORS 限制）
-
-### 4.7 `LiteFerry.files` — 共享目录文件管理
-- `getSharedInfo()` → 共享根目录路径与空间信息
-- `listShared(subPath)` → `{ ok, items: [{ name, path, isDir, size, lastModified, downloadUrl }] }`
-- `mkdir(relPath)` → `{ ok, path }`（v7.1 新增）
-- `rename(relPath, newName)` → `{ ok, name }`（v7.1 新增）
-- `readSharedText(relPath)` → `{ ok, content }`（支持 512 KB 以内文本）
-- `writeSharedText(relPath, content)` → `{ ok }`
-- `deleteShared(relPath)` → `{ ok }`
-
-### 4.8 `LiteFerry.notes` — 共享便签（与局域网网页端双向同步）
-- `list()` → `{ ok, version, items: [{ id, title, content, ownerLabel, updatedAt }] }`
-- `upsert(id, title, content)`（新建传 `""`）
-- `remove(id)`
-
-### 4.9 `LiteFerry.storage` — 插件独立 KV 持久化
-- `get(key, defaultValue)` / `set(key, value)` / `remove(key)` / `getAll()` / `clear()`
-
-### 4.10 `LiteFerry.ui` — 原生交互、二维码与槽位参数
-- `getTheme()` / `getHostInfo()` / `getPluginMeta()`
-- `getLaunchParams()` → `{ slotAction }`
-- `showQrCard(badge, title, url, hint, accentHex)`：弹出轻渡原生高清二维码分享卡片（支持一键保存/分享图片）
-- `copyText(label, text)` / `readClipboard()`
-- `toast(message)` / `haptic()` / `openExternalUrl(url)` / `close()`
-
----
-
-## 5. 局域网 HTTP 路由端点（`/p/<pluginId>/*`）
-
-当极速快传运行且插件声明 `httpRoutes.enabled: true` 时，局域网内任何设备都可直接访问：
-
-| 路由 | 方法 | 说明 |
+| 级别 | 权限域（写入 `manifest.json` `inject`） | 运行时保护机制 |
 | :--- | :--- | :--- |
-| `/api/plugins` | `GET` | 列出所有已挂载局域网路由的外部插件 |
-| `/p/<id>/` | `GET` | 提供 `staticDir` 下的静态网页与资源（含路径越权拦截，单文件 ≤ 8 MB） |
-| `/p/<id>/api/meta` | `GET` | 返回插件信息、宿主版本、在线设备数与当前配置 `config` |
-| `/p/<id>/api/files` | `GET` | 返回共享根目录文件列表与 `/download/<rel>` 下载链接（v7.1 新增） |
-| `/p/<id>/api/notes` | `GET` / `POST` | 读取或向手机写入共享便签（v7.1 新增） |
-| `/p/<id>/api/events` | `GET` | 当 `exposeEvents: true` 时返回最近 50 条事件流 |
-| `/p/<id>/api/kv` | `GET` / `POST` | 当 `allowLanKv: true` 时支持跨设备读写插件 KV 存储 |
+| `normal` | `engine`、`network`、`notes`、`storage`、`config`、`events`、`http`、`db`、`ui`、`compat`、`security`、`ipc`、`services` | 安装即可调用 |
+| `elevated` | `files`（与 `file` 等价）、`media`、`apps`、`transfer`、`sync`、`wol`、`automation`、`system` | **强校验声明**：未在 `inject` 声明时直接返回 `ERR_PERMISSION_DENIED` |
+| `dangerous` | `shizuku`、`shell`、`screenshot`、`clipboard` | **声明强校验 + 原生交互式授权弹窗**（拒绝 / 仅本次允许 / 始终允许） |
+
+### 2. 敏感操作交互式授权
+以下高危调用在未获得「始终允许」前，宿主将弹出原生 `AlertDialog` 请求用户确认；用户拒绝时返回 `ERR_USER_CANCELLED`：
+- `LiteFerry.shizuku.exec` / `screenshot` / `inputText` / `keyEvent` / `tap`
+- `LiteFerry.ui.readClipboardAsync()`
+- `LiteFerry.files.batchDelete(paths)`（原生不可撤销删除二次确认弹窗）
+
+### 3. 局域网与外网穿透 Token 鉴权
+- 宿主使用 `SecureRandom` 生成 24 位十六进制 API Token，支持以下三种方式传递：
+  1. HTTP 请求头：`X-LiteFerry-Token: <token>`
+  2. HTTP 请求头：`Authorization: Bearer <token>`
+  3. URL 参数：`?token=<token>`（推荐用于 `EventSource` SSE 或扫码免密直连）
+- **外网穿透强制鉴权**：当请求头包含 `CF-Connecting-IP`、`CF-Ray` 或 `X-Forwarded-For` 时，对 `/p/<id>/api/*`（含 `/api/stream` 与 `/api/drop`）**一律强制校验 Token**，缺失或无效返回 HTTP `401` 与 `ERR_AUTH_REQUIRED`。
+- **局域网敏感接口鉴权**：开启 `lanTokenRequired`（默认开启）时，局域网访问 `/api/shizuku/*`、`/api/clipboard`、`/api/apps/extract`、`POST /api/wol`、`POST /api/kv`、`POST /api/notes` 同样强制校验 Token。
 
 ---
 
-## 6. 开发与调试建议
+## 三、P1 SDK 统一规范
 
-1. **避免使用 `window.prompt` / `window.confirm`**：建议用页内 HTML 模态框替代，交互体验更贴近原生且不依赖系统弹窗实现。
-2. **错误排查**：宿主已内置 `WebChromeClient.onConsoleMessage` 错误捕获，脚本运行出错时会直接弹出 Toast 提示具体报错信息。
-3. **参考完整范例**：GitHub 仓库中的 `examples/lan_toolbox/` 目录包含官方旗舰插件 **局域网控制台 v4.0.1** 的完整源码，可直接复制改造成自己的插件。
+### 1. 统一返回格式与错误码
+所有 Promise 接口与标准化同步接口均返回 `{ ok, code, data, error }`：
+
+| 错误码 (`code`) | 含义 |
+| :--- | :--- |
+| `OK` | 调用成功 |
+| `ERR_PERMISSION_DENIED` | 未在 `manifest.json` 的 `inject` 中声明对应权限 |
+| `ERR_USER_CANCELLED` | 用户在原生弹窗中拒绝授权或取消操作 |
+| `ERR_AUTH_REQUIRED` | 局域网敏感接口或外网穿透请求缺少有效 API Token |
+| `ERR_INVALID_ARGS` | 必填参数缺失或格式非法 |
+| `ERR_NOT_FOUND` | 目标文件、任务或连接不存在 |
+| `ERR_UNSUPPORTED` | 当前宿主版本或能力不支持 |
+| `ERR_INTERNAL` | 内部执行异常 |
+
+### 2. 统一 `file` / `files` 命名
+- 推荐统一使用 **`LiteFerry.files`**；宿主在注入期直接执行 `LiteFerry.file = LiteFerry.files`（同一对象引用），同时保留 `searchContent` 与 `textSearch` 双向别名，旧插件零破坏兼容。
+
+### 3. 统一任务进度事件 `task.progress`
+`http.download`、`http.upload`、`transfer.*`、`sync.*` 均统一向事件总线广播 `task.progress`（同时保留 `http.progress` / `transfer.progress` 兼容）：
+```js
+LiteFerry.events.on('task.progress', (ev) => {
+  const { taskId, type, status, transferred, total, percent, speedBps } = ev.payload;
+});
+```
+
+---
+
+## 四、全量 SDK API 参考（v9.3.5）
+
+### 1. 安全与版本兼容（`security` / `compat`）
+| 接口 | 说明 |
+| :--- | :--- |
+| `security.getApiToken()` | 获取当前 API Token 及 `lanTokenRequired` 状态 |
+| `security.rotateApiToken()` | 生成新 24 位随机 Token（旧 Token 立即失效） |
+| `security.setLanTokenRequired(bool)` | 开关局域网敏感接口强鉴权（外网穿透始终强制） |
+| `security.getPermissions()` | 查询当前插件声明权限的分级与已记住的永久敏感授权 |
+| `security.revokeGrants()` | 一键撤销当前插件的全部永久敏感授权 |
+| `compat.sdkVersion` / `compat.apiLevel` | 当前版本号 `'9.3.5'` 与整数级别 `4` |
+| `compat.has(feature)` | 探测特性是否可用（如 `'security.consent'`、`'storage.webdav'`、`'ipc.services'`） |
+| `compat.require(minLevel)` | 校验宿主最低 `apiLevel`，不满足返回 `ERR_UNSUPPORTED` |
+
+### 2. 文件管理与高级处理（`files` / `file`，需声明 `files`）
+| 接口 | 说明 |
+| :--- | :--- |
+| `files.getSharedInfo()` / `listShared(subPath)` | 获取共享根目录信息 / 列举子目录文件 |
+| `files.readSharedText(path)` / `writeSharedText(path, text)` | 读写共享目录文本文件 |
+| `files.mkdir(path)` / `rename(path, newName)` / `move(src, dst)` / `copy(src, dst)` / `deleteShared(path)` | 基础目录与文件操作 |
+| `files.zip(paths, outZip)` / `unzip(zipRel, outDir)` | 异步打包 ZIP / 防 Zip-Slip 安全解压 |
+| `files.pickAndImport()` / `shareFile(path)` | 调起原生文件选择器导入 / 系统分享菜单分享文件 |
+| `files.hash(path, algo)` | 计算文件 `MD5` / `SHA-1` / `SHA-256` 哈希 |
+| `files.compare(pathA, pathB)` | 字节级/哈希比对两个文件是否完全一致 |
+| `files.duplicate(dir)` | 扫描指定目录下的重复文件分组 |
+| `files.batchRename(items)` / `batchMove(paths, dir)` | 批量重命名 / 批量移动 |
+| `files.batchDelete(paths, { skipConfirm })` | 批量删除（默认弹原生确认框） |
+| `files.metadata(path)` / `thumbnail(path, maxSize)` | 获取文件详细属性 / 图片与视频缩略图 DataURI |
+| `files.watch(dir, recursive)` / `unwatch()` | 多目录/递归子目录实时监听（触发 `file.changed` 事件） |
+| `files.searchContent(dir, keyword, max)` | 递归全文搜索文本/代码文件内容（别名 `textSearch`） |
+
+### 3. 网络诊断与 HTTP（`network` / `http`）
+| 接口 | 说明 |
+| :--- | :--- |
+| `network.getInfo()` / `getInterfaces()` / `monitor()` | 获取局域网 IP、全量网卡 MTU/地址详情与实时网络状态 |
+| `network.ping(host, timeoutMs)` / `dns(domain)` | 连通性延迟检测 / DNS 域名解析 |
+| `network.publicIP()` / `speedTest(url)` | 公网 IP 查询 / 下载吞吐测速 |
+| `network.checkPort(host, port, ms)` / `scanSubnetPorts(port, ms)` | 单端口探测 / 局域网同网段设备雷达扫描 |
+| `http.request(url, { method, headers, body, timeoutMs })` | 通用异步 HTTP 客户端 |
+| `http.download(url, saveRelPath, headers)` | 流式下载至共享目录，广播 `task.progress` |
+| `http.upload(url, srcRelPath, fieldName, headers)` | Multipart 流式上传，广播 `task.progress` |
+| `http.batch(requests)` / `http.websocket(url, protos)` | 批量并发请求 / 原生 WebSocket 连接 |
+| `http.getMountInfo()` | 获取当前插件挂载的 `/p/<id>/` 局域网访问 URL |
+
+### 4. 传输队列、同步与远程存储（`transfer` / `sync` / `storage`）
+| 接口 | 说明 |
+| :--- | :--- |
+| `transfer.create(spec)` | 创建托管下载/上传任务（支持 HTTP Range 断点续传） |
+| `transfer.pause(id)` / `resume(id)` / `cancel(id)` / `retry(id)` | 任务生命周期控制 |
+| `transfer.progress(id)` / `verify(id, sha256)` / `setSpeedLimit(bps)` | 查询进度、SHA-256 完整性校验、全局限速 |
+| `sync.create(spec)` | 创建本地目录同步或跨设备远端轻渡节点同步（传 `remoteUrl` + `token`） |
+| `sync.compare(id)` / `preview(id)` / `start(id)` / `pause(id)` / `history(limit)` | 差异对比、预览、执行与历史记录 |
+| `storage.get/set/remove/getAll/clear` | 插件隔离本地 KV 持久化存储 |
+| `storage.providers()` / `registerProvider(spec)` / `connect(cfg)` / `disconnect(cid)` / `search(cid, kw)` / `quota(cid)` | 远程存储提供者注册、连接、搜索与空间配额 |
+| `storage.webdavList(cid, path)` / `webdavDownload(cid, rPath, lPath)` / `webdavUpload(cid, rPath, lPath)` | WebDAV 真实 `PROPFIND` 目录列举与 `GET`/`PUT` 文件读写 |
+
+### 5. 插件间 IPC 与事件总线（`ipc` / `events`）
+| 接口 | 说明 |
+| :--- | :--- |
+| `ipc.registerService(name, desc, handler)` | 注册可被其他插件发现与调用的命名服务 |
+| `ipc.listServices()` | 列举当前所有插件已注册的活跃服务 |
+| `ipc.call(targetPluginId, serviceName, payload)` | 向目标插件派发跨插件服务调用请求 |
+| `events.on(pattern, fn)` / `emit(name, payload)` / `history(limit)` | 支持通配符（`*` / `transfer.*`）的实时事件订阅与历史回溯 |
+
+### 6. 硬件反控、应用、媒体、数据库与自动化
+- **`shizuku`（需声明 `shizuku`，高危交互授权）**：`getStatus()`、`requestPermission()`、`exec(cmd)`、`screenshot()`、`inputText(txt)`、`keyEvent(code)`、`tap(x, y)`。
+- **`apps`（需声明 `apps`）**：`listInstalled(includeSystem)`、`extractApk(packageName)`（免 Root 一键提取已安装 APK 并生成局域网下载链接）。
+- **`media`（需声明 `media`）**：`listGallery(type, limit)`（免拷贝直出手机真实相册/视频流）。
+- **`wol`（需声明 `wol`）**：`wake(mac, broadcast, port)`、`listDevices()`、`saveDevice(dev)`、`removeDevice(id)`。
+- **`db`**：`put(col, id, doc)`、`get(col, id)`、`query(col, kw, limit)`、`remove(col, id)`（插件专属 SQLite 文档库）。
+- **`automation`（需声明 `automation`）**：`list()`、`upsert(rule)`、`toggle(id, en)`、`remove(id)`、`logs(limit)`；支持触发器：`transfer.uploaded`、`transfer.downloaded`、`file.changed`、`clipboard.synced`、`sync.completed`、`webhook.received`、`schedule.interval`（配 `intervalSec`）、`battery.low`（配 `threshold`）；支持动作：`notify`、`move_to_dir`、`auto_unzip`、`append_note`、`webhook_post`。
+- **`engine` / `system` / `notes` / `config` / `ui`**：三大引擎启停与穿透拉起、系统通知/震动/常亮/设备状态监控、共享便签读写、声明式配置读写、二维码弹窗/剪贴板（`readClipboardAsync()`）/Toast/触觉反馈。
+
+### 7. UI 美化、沉浸式顶栏、原生弹窗（`ui`，v9.3.5 增强）
+宿主自动向 `:root` 注入深浅色与安全区变量：`--lf-bg`、`--lf-card`、`--lf-border`、`--lf-text`、`--lf-sub`、`--lf-accent`、`--lf-pill`、`--lf-radius`、`--lf-hero-bg`、`--lf-status-h`、`--lf-topbar-h`。
+
+| 接口 | 说明 |
+| :--- | :--- |
+| `ui.setTopBar({ visible, safeAreaTop, title, bgColor, textColor, actionText })` | 隐藏宿主顶栏实现全屏沉浸式自定义顶栏，或自定义顶栏标题/背景/文字/右上角按钮（点击触发 `ui.topbar_action` 事件） |
+| `ui.setStatusBar({ color, navColor, lightIcons })` | 动态设置系统状态栏/导航栏颜色及深浅色状态栏图标 |
+| `ui.setBackgroundColor(hex)` | 同步修改宿主根容器与 WebView 背景色，消除回弹露白 |
+| `ui.getDesignTokens()` | 获取宿主完整设计令牌（暗色状态、屏幕宽高、密度、状态栏/顶栏 dp 高度、全局圆角及全套色板） |
+| `ui.confirm({ title, message, confirmText, cancelText })` | 原生系统确认弹窗，返回 `{ ok, confirmed }` |
+| `ui.prompt({ title, message, hint, defaultValue })` | 原生系统输入弹窗，返回 `{ ok, confirmed, value }` |
+| `ui.actionSheet({ title, items })` | 原生系统选项菜单，返回 `{ ok, index, value }` |
+
+---
+
+## 五、局域网与外网穿透微应用路由（`/p/<pluginId>/*`）
+
+当 `manifest.json` 开启 `httpRoutes.enabled = true` 时，插件自动挂载至轻渡 HTTP 服务 `/p/<pluginId>/`，可直接供电脑/平板浏览器访问：
+
+| 端点 | 方法 | 说明 | 鉴权要求 |
+| :--- | :--- | :--- | :--- |
+| `/p/<id>/` | `GET` | 静态 Web UI（`staticDir`） | 公开（便于加载登录页） |
+| `/p/<id>/api/meta` | `GET` | 插件元信息、SDK 版本与访问地址 | 外网需 Token |
+| `/p/<id>/api/device` | `GET` | 手机电量、内存、存储状态 | 外网需 Token |
+| `/p/<id>/api/stream` | `GET` | SSE 实时事件推送流（`text/event-stream`） | 外网需 Token |
+| `/p/<id>/api/drop?name=...&folder=...` | `POST` | 文件收集箱免登录直传 | 外网需 Token |
+| `/p/<id>/api/gallery` / `/api/media/<key>` | `GET` | 手机相册列表与原图/视频流 | 外网需 Token |
+| `/p/<id>/api/apps` / `/api/apps/extract` | `GET` / `POST` | 应用列表 / 提取 APK | 提取需 Token |
+| `/p/<id>/api/clipboard` | `GET` / `POST` | 跨设备剪贴板双向镜像 | 局域网/外网均需 Token |
+| `/p/<id>/api/shizuku/*` | `GET` / `POST` | 截屏、点击、按键、输入、Shell | 局域网/外网均需 Token |
+| `/p/<id>/api/wol` / `/api/kv` / `/api/notes` / `/api/webhook` | `GET` / `POST` | 远程开机、KV、便签与 Webhook | 写操作需 Token |
+
+> 完整交互式参考实现请直接查阅仓库中的 `examples/lan_toolbox/`（旗舰示例插件 `sample.lan_toolbox` v6.2.0）。

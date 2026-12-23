@@ -28,7 +28,8 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full
           chmod +x build_apk.sh
-          # 发布用的 APK 由正式密钥签名；CI 只用临时 keystore 做构建验证与产物存档。
+          # CI 只用临时 keystore 做构建验证与产物存档，不参与 Release 附件；
+          # 预览 Release 的 APK 来自 release-assets/ 下由正式密钥签名的文件。
           keytool -genkeypair -keystore ci_ephemeral.jks -storepass ci_ephemeral \
             -keypass ci_ephemeral -alias ci -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=LiteFerry CI" >/dev/null 2>&1
@@ -40,9 +41,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: LiteFerry-CI-build-artifacts
-          path: LiteFerry_v7.1.1_*.apk
+          path: LiteFerry_v9.3.5_*.apk
 
-      - name: Publish preview release (source only, no APK)
+      - name: Publish preview release
         if: startsWith(github.ref, 'refs/tags/') && endsWith(github.ref_name, '-preview')
         uses: softprops/action-gh-release@v2
         with:
@@ -50,5 +51,15 @@ jobs:
           name: 轻渡 LiteFerry ${{ github.ref_name }}（预览版）
           body_path: CHANGELOG.md
           prerelease: true
+          files: |
+            release-assets/LiteFerry_v9.3.5_arm64.apk
+            release-assets/LiteFerry_v9.3.5_arm32.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Remove previous preview release
+        if: startsWith(github.ref, 'refs/tags/') && endsWith(github.ref_name, '-preview')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete v7.1.1-preview --yes --cleanup-tag 2>/dev/null || true

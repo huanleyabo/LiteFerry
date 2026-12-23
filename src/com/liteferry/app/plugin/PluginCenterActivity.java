@@ -232,7 +232,7 @@ public class PluginCenterActivity extends Activity {
         heroCard.addView(heroHead);
 
         TextView tvHeroSub = new TextView(this);
-        tvHeroSub.setText("参考 DSH 插件即本体架构：服务上下文注入、传输事件瀑布流、局域网 /p/ HTTP 路由挂载、声明式配置表单与首页 UI 槽位扩展。");
+        tvHeroSub.setText("支持通过 .lfp 扩展包自由扩展轻渡功能；点击下方按钮导入本地插件或安装官方示例。");
         tvHeroSub.setTextSize(12.5f);
         tvHeroSub.setTextColor(p.heroSub);
         tvHeroSub.setLineSpacing(3.5f, 1f);
@@ -292,9 +292,9 @@ public class PluginCenterActivity extends Activity {
             }
         }
 
-        // 4. 六大分类传输 API 目录
-        addSectionTitle("宿主 SDK v7.0 分类接口目录（10 大类 · 40+ API）", p, dp);
-        contentContainer.addView(buildCategorizedApiCard(p, radius, dp));
+        // 4. 插件开发文档指引
+        addSectionTitle("插件开发文档", p, dp);
+        contentContainer.addView(buildDocsGuideCard(p, radius, dp));
     }
 
     private View buildPluginRowCard(final LiteFerryPlugin plugin, ThemeManager.Palette p, float radius, float dp) {
@@ -357,7 +357,7 @@ public class PluginCenterActivity extends Activity {
         // 当前卡片配置胶囊
         TextView tvMeta = new TextView(this);
         StringBuilder metaSb = new StringBuilder();
-        metaSb.append(plugin.cardSpec.describeCompact()).append("  ·  v").append(plugin.version);
+        metaSb.append(plugin.builtIn ? "内置核心" : "扩展插件").append("  ·  v").append(plugin.version);
         if (plugin.hasHttpRoute()) metaSb.append("  ·  LAN /p/");
         if (plugin.hasConfigSchema()) metaSb.append("  ·  ").append(plugin.configSchema.size()).append(" 项配置");
         if (!plugin.slots.isEmpty()) metaSb.append("  ·  ").append(plugin.slots.size()).append(" 槽位");
@@ -386,14 +386,7 @@ public class PluginCenterActivity extends Activity {
         btnOpen.setLayoutParams(new LinearLayout.LayoutParams(0, (int) (38 * dp), 1f));
         btnRow.addView(btnOpen);
 
-        View sp1 = new View(this);
-        sp1.setLayoutParams(new LinearLayout.LayoutParams((int) (8 * dp), 1));
-        btnRow.addView(sp1);
 
-        TextView btnStyle = makePillButton("卡片样式", p.pillBg, p.textPrimary, dp);
-        btnStyle.setOnClickListener(v -> showCardCustomizerSheet(plugin));
-        btnStyle.setLayoutParams(new LinearLayout.LayoutParams(0, (int) (38 * dp), 1.05f));
-        btnRow.addView(btnStyle);
 
         if (plugin.hasConfigSchema()) {
             View spCfg = new View(this);
@@ -422,85 +415,58 @@ public class PluginCenterActivity extends Activity {
         return card;
     }
 
-    private View buildCategorizedApiCard(ThemeManager.Palette p, float radius, float dp) {
+    private View buildDocsGuideCard(ThemeManager.Palette p, float radius, float dp) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding((int) (18 * dp), (int) (16 * dp), (int) (18 * dp), (int) (16 * dp));
         card.setBackground(ThemeManager.makeRoundedBg(this, p.card, p.cardBorder, radius, 1));
 
-        String[][] groups = {
-                {"events", "事件瀑布流 (v7)", "#EF4444",
-                        "on(pattern, fn) 返回 dispose() · history(limit) · emit(name, payload)（实时推送上传/下载/便签/在线状态）"},
-                {"http", "局域网路由 (v7)", "#14B8A6",
-                        "getMountInfo()（插件通过 /p/<id>/ 静态挂载，内置 /api/meta · /api/events · /api/kv 与 /api/plugins）"},
-                {"config", "声明式配置 (v7)", "#6366F1",
-                        "getAll() · get(k, def) · set(k, v) · reset()（与插件中心自动生成的 Schema 表单双向同步）"},
-                {"services", "服务注册表 (v7)", "#F97316",
-                        "getRegistry() · getInjected()（检查宿主已就绪服务与插件声明的 inject 依赖）"},
-                {"engine", "引擎控制", "#2563EB",
-                        "getStatus() · start/stopFastTransfer() · start/stopPocketNas() · openTunnel(port) · openBuiltIn(id)"},
-                {"network", "局域网雷达", "#0EA5E9",
-                        "getInfo() · checkPort(host, port) · scanSubnetPorts(port) · httpFetch(url, opts) 无跨域代理"},
-                {"files", "共享空间", "#10B981",
-                        "getSharedInfo() · listShared(dir) · readSharedText(path) · writeSharedText(path, text) · deleteShared(path)"},
-                {"notes", "共享便签", "#F59E0B",
-                        "list() · upsert(id, title, content) · remove(id)（与局域网网页端实时同步）"},
-                {"storage", "插件存储", "#8B5CF6",
-                        "get(k, def) · set(k, v) · remove(k) · getAll() · clear()（独立持久化命名空间）"},
-                {"ui", "交互与槽位", "#EC4899",
-                        "getTheme() · getLaunchParams() · showQrCard(...) · copyText / readClipboard · toast · haptic · openExternalUrl"}
-        };
+        TextView tvDesc = new TextView(this);
+        tvDesc.setText("插件开发规范、配置说明及接口参考已统一维护在开源仓库的 Markdown 文档中，请直接查阅仓库文档：");
+        tvDesc.setTextSize(13f);
+        tvDesc.setTextColor(p.textSecondary);
+        tvDesc.setLineSpacing(4f, 1f);
+        card.addView(tvDesc);
 
-        for (int i = 0; i < groups.length; i++) {
-            String[] g = groups[i];
-            int color = Color.parseColor(g[2]);
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.VERTICAL);
-            if (i > 0) {
-                View div = new View(this);
-                div.setBackgroundColor(p.cardBorder);
-                LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
-                dlp.topMargin = (int) (10 * dp);
-                dlp.bottomMargin = (int) (10 * dp);
-                div.setLayoutParams(dlp);
-                card.addView(div);
+        TextView tvDocPath = new TextView(this);
+        tvDocPath.setText("docs/PLUGIN_DEV_GUIDE.md");
+        tvDocPath.setTextSize(12.5f);
+        tvDocPath.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        tvDocPath.setTextColor(p.accent);
+        tvDocPath.setPadding((int) (10 * dp), (int) (6 * dp), (int) (10 * dp), (int) (6 * dp));
+        int chipBg = Color.argb(p.isDark ? 42 : 20, Color.red(p.accent), Color.green(p.accent), Color.blue(p.accent));
+        tvDocPath.setBackground(ThemeManager.makeRoundedBg(this, chipBg, 0, 10f, 0));
+        LinearLayout.LayoutParams pathLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pathLp.topMargin = (int) (10 * dp);
+        tvDocPath.setLayoutParams(pathLp);
+        card.addView(tvDocPath);
+
+        TextView tvRepo = new TextView(this);
+        tvRepo.setText("GitHub 仓库：github.com/huanleyabo/LiteFerry");
+        tvRepo.setTextSize(12f);
+        tvRepo.setTextColor(p.textSecondary);
+        LinearLayout.LayoutParams repoLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        repoLp.topMargin = (int) (8 * dp);
+        tvRepo.setLayoutParams(repoLp);
+        card.addView(tvRepo);
+
+        TextView btnDocs = makePillButton("在 GitHub 打开文档", chipBg, p.accent, dp);
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int) (40 * dp));
+        btnLp.topMargin = (int) (12 * dp);
+        btnDocs.setLayoutParams(btnLp);
+        btnDocs.setOnClickListener(v -> {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/huanleyabo/LiteFerry/blob/main/docs/PLUGIN_DEV_GUIDE.md"));
+                startActivity(intent);
+            } catch (Exception e) {
+                Toast.makeText(this, "请访问 github.com/huanleyabo/LiteFerry 查看 docs/PLUGIN_DEV_GUIDE.md", Toast.LENGTH_LONG).show();
             }
-
-            LinearLayout head = new LinearLayout(this);
-            head.setOrientation(LinearLayout.HORIZONTAL);
-            head.setGravity(Gravity.CENTER_VERTICAL);
-
-            TextView badge = new TextView(this);
-            badge.setText("LiteFerry." + g[0]);
-            badge.setTextSize(11.5f);
-            badge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-            badge.setTextColor(color);
-            badge.setPadding((int) (8 * dp), (int) (3 * dp), (int) (8 * dp), (int) (3 * dp));
-            badge.setBackground(ThemeManager.makeRoundedBg(this,
-                    Color.argb(p.isDark ? 42 : 20, Color.red(color), Color.green(color), Color.blue(color)), 0, 8f, 0));
-            head.addView(badge);
-
-            TextView label = new TextView(this);
-            label.setText("  " + g[1]);
-            label.setTextSize(12.5f);
-            label.setTypeface(null, Typeface.BOLD);
-            label.setTextColor(p.textPrimary);
-            head.addView(label);
-            row.addView(head);
-
-            TextView desc = new TextView(this);
-            desc.setText(g[3]);
-            desc.setTextSize(12f);
-            desc.setTextColor(p.textSecondary);
-            desc.setLineSpacing(3.5f, 1f);
-            LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            dLp.topMargin = (int) (5 * dp);
-            desc.setLayoutParams(dLp);
-            row.addView(desc);
-
-            card.addView(row);
-        }
+        });
+        card.addView(btnDocs);
         return card;
     }
 

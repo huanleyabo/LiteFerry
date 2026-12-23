@@ -378,12 +378,27 @@ public class LanHttpServer {
                     } else if ("GET".equals(method) && "/api/plugins".equals(path)) {
                         PluginHttpRouter.HttpResponse pr = PluginHttpRouter.handlePluginList(appContext, port);
                         sendBytes(output, pr.status, pr.statusText, pr.contentType, pr.body, false, keepAlive);
+                    } else if ("GET".equals(method) && path.startsWith("/p/") && path.endsWith("/api/stream")) {
+                        if (com.liteferry.app.plugin.PluginSecurityManager.isExternalTunnelRequest(headers)
+                                && !com.liteferry.app.plugin.PluginSecurityManager.isValidHttpToken(appContext, headers, query)) {
+                            sendJson(output, 401, new JSONObject().put("ok", false).put("code", "ERR_AUTH_REQUIRED").put("error", "外网穿透访问事件流需要提供有效 API Token"), allowGzip, keepAlive);
+                        } else {
+                            handlePluginSseStream(output);
+                            break;
+                        }
+                    } else if ("POST".equals(method) && path.startsWith("/p/") && path.endsWith("/api/drop")) {
+                        if (com.liteferry.app.plugin.PluginSecurityManager.isExternalTunnelRequest(headers)
+                                && !com.liteferry.app.plugin.PluginSecurityManager.isValidHttpToken(appContext, headers, query)) {
+                            sendJson(output, 401, new JSONObject().put("ok", false).put("code", "ERR_AUTH_REQUIRED").put("error", "外网穿透投递文件需要提供有效 API Token"), allowGzip, keepAlive);
+                        } else {
+                            handlePluginFileDrop(input, output, headers, query, allowGzip, keepAlive);
+                        }
                     } else if (path.startsWith("/p/")) {
                         String bodyText = "";
                         if ("POST".equals(method) || "PUT".equals(method)) {
                             bodyText = readRawBodyString(input, headers);
                         }
-                        PluginHttpRouter.HttpResponse pr = PluginHttpRouter.handlePluginRoute(appContext, method, path, bodyText, port, getOnlineCount());
+                        PluginHttpRouter.HttpResponse pr = PluginHttpRouter.handlePluginRoute(appContext, method, path, bodyText, headers, query, port, getOnlineCount());
                         sendBytes(output, pr.status, pr.statusText, pr.contentType, pr.body, false, keepAlive);
                     } else {
                         sendJson(output, 404, new JSONObject().put("error", "接口不存在"), allowGzip, keepAlive);
@@ -400,6 +415,88 @@ public class LanHttpServer {
             }
         } catch (IOException ignored) {
         }
+    }
+
+
+    private void handlePluginSseStream(OutputStream output) {
+        final java.util.concurrent.LinkedBlockingQueue<String> queue = new java.util.concurrent.LinkedBlockingQueue<>(64);
+        Runnable disposer = com.liteferry.app.plugin.PluginEventBus.getInstance().subscribe("*", ev -> {
+            if (ev != null) queue.offer(ev.toJson().toString());
+        });
+        try {
+            String hdr = "HTTP/1.1 200 OK\r\n"
+                    + "Content-Type: text/event-stream; charset=utf-8\r\n"
+                    + "Cache-Control: no-cache\r\n"
+                    + "Connection: keep-alive\r\n"
+                    + "Access-Control-Allow-Origin: *\r\n\r\n"
+                    + "event: connected\ndata: {\"ok\":true}\n\n";
+            output.write(hdr.getBytes(StandardCharsets.UTF_8));
+            output.flush();
+            while (running.get()) {
+                String msg = queue.poll(15, java.util.concurrent.TimeUnit.SECONDS);
+                if (msg != null) {
+                    String frame = "event: bus\ndata: " + msg + "\n\n";
+                    output.write(frame.getBytes(StandardCharsets.UTF_8));
+                } else {
+                    output.write(": ping\n\n".getBytes(StandardCharsets.UTF_8));
+                }
+                output.flush();
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (disposer != null) disposer.run();
+        }
+    }
+
+    private void handlePluginFileDrop(InputStream input, OutputStream output, Map<String, String> headers,
+                                      Map<String, String> query, boolean allowGzip, boolean keepAlive) throws Exception {
+        long len = 0;
+        try { len = Long.parseLong(headers.getOrDefault("content-length", "0").trim()); } catch (Throwable ignored) {}
+        String rawName = query.containsKey("name") ? query.get("name") : ("drop_" + System.currentTimeMillis() + ".bin");
+        rawName = rawName.replace("/", "_").replace("\\", "_").trim();
+        if (rawName.isEmpty()) rawName = "drop_" + System.currentTimeMillis() + ".bin";
+        String folder = query.containsKey("folder") ? query.get("folder").replace("..", "").replaceAll("^/+|/+$", "") : "收集箱";
+        if (folder.isEmpty()) folder = "收集箱";
+
+        File base = configStore.getSharedDir();
+        File dir = new File(base, folder);
+        if (!dir.exists()) dir.mkdirs();
+        File dst = new File(dir, rawName);
+        if (dst.exists()) {
+            int dot = rawName.lastIndexOf('.');
+            String stem = dot > 0 ? rawName.substring(0, dot) : rawName;
+            String ext = dot > 0 ? rawName.substring(dot) : "";
+            int seq = 1;
+            while (dst.exists()) dst = new File(dir, stem + "_" + (seq++) + ext);
+        }
+
+        long written = 0;
+        try (FileOutputStream fos = new FileOutputStream(dst)) {
+            byte[] buf = new byte[32768];
+            long rem = len;
+            while (rem > 0) {
+                int r = input.read(buf, 0, (int) Math.min(buf.length, rem));
+                if (r <= 0) break;
+                fos.write(buf, 0, r);
+                rem -= r;
+                written += r;
+            }
+            fos.flush();
+        }
+        String rel = folder + "/" + dst.getName();
+        JSONObject ev = new JSONObject();
+        ev.put("fileName", dst.getName());
+        ev.put("path", rel);
+        ev.put("size", written);
+        ev.put("source", "dropbox");
+        com.liteferry.app.plugin.PluginEventBus.getInstance().emit("transfer.uploaded", "dropbox", ev);
+
+        JSONObject resp = new JSONObject();
+        resp.put("ok", true);
+        resp.put("name", dst.getName());
+        resp.put("path", rel);
+        resp.put("size", written);
+        sendJson(output, 200, resp, allowGzip, keepAlive);
     }
 
     private void handleListFiles(OutputStream output, String relPath, boolean allowGzip, boolean keepAlive) throws Exception {

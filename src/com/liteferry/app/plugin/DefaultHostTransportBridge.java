@@ -1,6 +1,20 @@
 package com.liteferry.app.plugin;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.content.IntentFilter;
+import android.database.Cursor;
+import android.os.BatteryManager;
+import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.provider.OpenableColumns;
+import android.webkit.MimeTypeMap;
+import java.io.BufferedInputStream;
+import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -81,7 +95,7 @@ public class DefaultHostTransportBridge implements HostTransportBridge {
         JSONObject obj = new JSONObject();
         try {
             obj.put("version", getHostVersion());
-            obj.put("sdkApiLevel", 2);
+            obj.put("sdkApiLevel", 3);
             obj.put("androidSdk", Build.VERSION.SDK_INT);
             obj.put("deviceModel", Build.MANUFACTURER + " " + Build.MODEL);
             obj.put("packageName", appContext.getPackageName());
@@ -803,6 +817,379 @@ public class DefaultHostTransportBridge implements HostTransportBridge {
                 activity.startActivity(i);
             } catch (Throwable t) {
                 showToast("无法打开链接：" + t.getMessage());
+            }
+        });
+    }
+
+
+    // ==================== 3b. Shared Files Pro (v8.0) ====================
+
+    @Override
+    public String zipSharedJson(String pathsJson, String targetZipRel) {
+        JSONObject res = new JSONObject();
+        try {
+            JSONArray arr = new JSONArray(pathsJson != null && !pathsJson.trim().isEmpty() ? pathsJson : "[]");
+            if (arr.length() == 0) throw new IllegalArgumentException("请至少选择一个文件或目录");
+            String outRel = (targetZipRel == null || targetZipRel.trim().isEmpty())
+                    ? ("打包_" + System.currentTimeMillis() + ".zip")
+                    : targetZipRel.trim();
+            if (!outRel.toLowerCase(Locale.ROOT).endsWith(".zip")) outRel += ".zip";
+            File zipFile = resolveSafeSharedFile(outRel);
+            File parent = zipFile.getParentFile();
+            if (parent != null && !parent.exists()) parent.mkdirs();
+
+            int[] count = {0};
+            try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(zipFile))) {
+                for (int i = 0; i < arr.length(); i++) {
+                    String p = arr.optString(i, "").trim();
+                    if (p.isEmpty()) continue;
+                    File f = resolveSafeSharedFile(p);
+                    if (!f.exists() || f.getCanonicalPath().equals(zipFile.getCanonicalPath())) continue;
+                    zipRecursive(f, f.getName(), zos, count);
+                }
+            }
+            res.put("ok", true);
+            res.put("path", outRel);
+            res.put("size", zipFile.length());
+            res.put("entryCount", count[0]);
+        } catch (Throwable t) {
+            try { res.put("ok", false); res.put("error", t.getMessage()); } catch (Throwable ignored) {}
+        }
+        return res.toString();
+    }
+
+    private static void zipRecursive(File file, String entryName, ZipOutputStream zos, int[] count) throws Exception {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children == null || children.length == 0) {
+                zos.putNextEntry(new ZipEntry(entryName + "/"));
+                zos.closeEntry();
+            } else {
+                for (File c : children) {
+                    zipRecursive(c, entryName + "/" + c.getName(), zos, count);
+                }
+            }
+            return;
+        }
+        zos.putNextEntry(new ZipEntry(entryName));
+        try (FileInputStream fis = new FileInputStream(file)) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = fis.read(buf)) > 0) zos.write(buf, 0, n);
+        }
+        zos.closeEntry();
+        count[0]++;
+    }
+
+    @Override
+    public String unzipSharedJson(String zipRel, String targetDirRel) {
+        JSONObject res = new JSONObject();
+        try {
+            File zipFile = resolveSafeSharedFile(zipRel);
+            if (!zipFile.exists() || !zipFile.isFile()) throw new IllegalArgumentException("ZIP 文件不存在");
+            String baseName = zipFile.getName();
+            if (baseName.toLowerCase(Locale.ROOT).endsWith(".zip")) {
+                baseName = baseName.substring(0, baseName.length() - 4);
+            }
+            String outDirRel = (targetDirRel == null || targetDirRel.trim().isEmpty())
+                    ? ("解压_" + baseName)
+                    : targetDirRel.trim();
+            File outDir = resolveSafeSharedFile(outDirRel);
+            if (!outDir.exists()) outDir.mkdirs();
+            String canonBase = outDir.getCanonicalPath();
+
+            int extracted = 0;
+            try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zipFile)))) {
+                ZipEntry entry;
+                byte[] buf = new byte[8192];
+                while ((entry = zis.getNextEntry()) != null) {
+                    String name = entry.getName();
+                    if (name == null || name.isEmpty() || name.contains("..")) continue;
+                    File outFile = new File(outDir, name);
+                    String canonTarget = outFile.getCanonicalPath();
+                    if (!canonTarget.equals(canonBase) && !canonTarget.startsWith(canonBase + File.separator)) {
+                        continue;
+                    }
+                    if (entry.isDirectory()) {
+                        outFile.mkdirs();
+                    } else {
+                        File p = outFile.getParentFile();
+                        if (p != null && !p.exists()) p.mkdirs();
+                        try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                            int n;
+                            while ((n = zis.read(buf)) > 0) fos.write(buf, 0, n);
+                        }
+                        extracted++;
+                    }
+                    zis.closeEntry();
+                }
+            }
+            res.put("ok", true);
+            res.put("dir", outDirRel);
+            res.put("extractedCount", extracted);
+        } catch (Throwable t) {
+            try { res.put("ok", false); res.put("error", t.getMessage()); } catch (Throwable ignored) {}
+        }
+        return res.toString();
+    }
+
+    @Override
+    public String moveSharedJson(String srcRel, String dstRel) {
+        JSONObject res = new JSONObject();
+        try {
+            File src = resolveSafeSharedFile(srcRel);
+            if (!src.exists()) throw new IllegalArgumentException("源文件不存在");
+            File dst = resolveSafeSharedFile(dstRel);
+            if (dst.isDirectory()) dst = new File(dst, src.getName());
+            File parent = dst.getParentFile();
+            if (parent != null && !parent.exists()) parent.mkdirs();
+            boolean ok = src.renameTo(dst);
+            if (!ok) {
+                copyRecursive(src, dst);
+                deleteRecursive(src);
+                ok = dst.exists();
+            }
+            res.put("ok", ok);
+            res.put("from", srcRel);
+            res.put("to", dstRel);
+        } catch (Throwable t) {
+            try { res.put("ok", false); res.put("error", t.getMessage()); } catch (Throwable ignored) {}
+        }
+        return res.toString();
+    }
+
+    @Override
+    public String copySharedJson(String srcRel, String dstRel) {
+        JSONObject res = new JSONObject();
+        try {
+            File src = resolveSafeSharedFile(srcRel);
+            if (!src.exists()) throw new IllegalArgumentException("源文件不存在");
+            File dst = resolveSafeSharedFile(dstRel);
+            if (dst.isDirectory()) dst = new File(dst, src.getName());
+            File parent = dst.getParentFile();
+            if (parent != null && !parent.exists()) parent.mkdirs();
+            copyRecursive(src, dst);
+            res.put("ok", dst.exists());
+            res.put("from", srcRel);
+            res.put("to", dstRel);
+        } catch (Throwable t) {
+            try { res.put("ok", false); res.put("error", t.getMessage()); } catch (Throwable ignored) {}
+        }
+        return res.toString();
+    }
+
+    private static void copyRecursive(File src, File dst) throws Exception {
+        if (src.isDirectory()) {
+            if (!dst.exists()) dst.mkdirs();
+            File[] children = src.listFiles();
+            if (children != null) {
+                for (File c : children) {
+                    copyRecursive(c, new File(dst, c.getName()));
+                }
+            }
+            return;
+        }
+        try (FileInputStream fis = new FileInputStream(src); FileOutputStream fos = new FileOutputStream(dst)) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = fis.read(buf)) > 0) fos.write(buf, 0, n);
+        }
+    }
+
+    @Override
+    public String shareSharedFileJson(Activity activity, String relPath) {
+        JSONObject res = new JSONObject();
+        try {
+            if (activity == null || activity.isFinishing()) throw new IllegalStateException("页面不可用");
+            File f = resolveSafeSharedFile(relPath);
+            if (!f.exists() || !f.isFile()) throw new IllegalArgumentException("文件不存在或不是普通文件");
+            final Uri contentUri = SharedFileProvider.getUriForRelativePath(relPath);
+            String ext = "";
+            int dot = f.getName().lastIndexOf('.');
+            if (dot >= 0 && dot < f.getName().length() - 1) {
+                ext = f.getName().substring(dot + 1).toLowerCase(Locale.ROOT);
+            }
+            String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+            final String finalMime = (mime != null && !mime.isEmpty()) ? mime : "*/*";
+            activity.runOnUiThread(() -> {
+                try {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType(finalMime);
+                    send.putExtra(Intent.EXTRA_STREAM, contentUri);
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    activity.startActivity(Intent.createChooser(send, "分享文件：" + f.getName()));
+                } catch (Throwable t) {
+                    showToast("调用系统分享失败：" + t.getMessage());
+                }
+            });
+            res.put("ok", true);
+            res.put("path", relPath);
+        } catch (Throwable t) {
+            try { res.put("ok", false); res.put("error", t.getMessage()); } catch (Throwable ignored) {}
+        }
+        return res.toString();
+    }
+
+    @Override
+    public String importPickedUriJson(Uri uri) {
+        JSONObject res = new JSONObject();
+        try {
+            if (uri == null) throw new IllegalArgumentException("未选择文件");
+            String name = "import_" + System.currentTimeMillis();
+            try (Cursor c = appContext.getContentResolver().query(uri, null, null, null, null)) {
+                if (c != null && c.moveToFirst()) {
+                    int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if (idx >= 0) {
+                        String n = c.getString(idx);
+                        if (n != null && !n.trim().isEmpty()) name = n.trim();
+                    }
+                }
+            } catch (Throwable ignored) {}
+            name = name.replace("/", "_").replace("\\", "_");
+            File base = configStore.getSharedDir();
+            if (!base.exists()) base.mkdirs();
+            File dst = new File(base, name);
+            if (dst.exists()) {
+                int dot = name.lastIndexOf('.');
+                String stem = dot > 0 ? name.substring(0, dot) : name;
+                String ext = dot > 0 ? name.substring(dot) : "";
+                int seq = 1;
+                while (dst.exists()) {
+                    dst = new File(base, stem + "_" + (seq++) + ext);
+                }
+            }
+            long total = 0;
+            try (InputStream is = appContext.getContentResolver().openInputStream(uri);
+                 FileOutputStream fos = new FileOutputStream(dst)) {
+                if (is == null) throw new IllegalStateException("无法读取所选文件");
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = is.read(buf)) > 0) {
+                    fos.write(buf, 0, n);
+                    total += n;
+                }
+            }
+            String rel = dst.getName();
+            String ip = getBestLocalIp();
+            int port = com.liteferry.app.LanShareService.runningPort;
+            String dlUrl = "http://" + ip + ":" + port + "/download/" + URLEncoder.encode(rel, "UTF-8").replace("+", "%20");
+
+            JSONObject ev = new JSONObject();
+            ev.put("fileName", rel);
+            ev.put("path", rel);
+            ev.put("size", total);
+            ev.put("source", "picker");
+            PluginEventBus.getInstance().emit("transfer.uploaded", "plugin_picker", ev);
+
+            res.put("ok", true);
+            res.put("name", rel);
+            res.put("path", rel);
+            res.put("size", total);
+            res.put("downloadUrl", dlUrl);
+        } catch (Throwable t) {
+            try { res.put("ok", false); res.put("error", t.getMessage()); } catch (Throwable ignored) {}
+        }
+        return res.toString();
+    }
+
+    // ==================== 7. System & Hardware (v8.0) ====================
+
+    @Override
+    public String getDeviceStatsJson() {
+        JSONObject obj = new JSONObject();
+        try {
+            obj.put("ok", true);
+            obj.put("manufacturer", Build.MANUFACTURER);
+            obj.put("model", Build.MODEL);
+            obj.put("androidVersion", Build.VERSION.RELEASE);
+            obj.put("sdkInt", Build.VERSION.SDK_INT);
+            obj.put("cpuCores", Runtime.getRuntime().availableProcessors());
+            obj.put("uptimeMs", SystemClock.elapsedRealtime());
+
+            // Battery
+            int battLevel = -1;
+            boolean charging = false;
+            double tempC = 0.0;
+            try {
+                Intent bi = appContext.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                if (bi != null) {
+                    int lvl = bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                    int scale = bi.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                    if (lvl >= 0 && scale > 0) battLevel = (int) Math.round(lvl * 100.0 / scale);
+                    int st = bi.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                    charging = (st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL);
+                    int tempTenths = bi.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
+                    tempC = tempTenths / 10.0;
+                }
+            } catch (Throwable ignored) {}
+            obj.put("batteryLevel", battLevel);
+            obj.put("batteryCharging", charging);
+            obj.put("batteryTempC", tempC);
+
+            // RAM
+            try {
+                ActivityManager am = (ActivityManager) appContext.getSystemService(Context.ACTIVITY_SERVICE);
+                if (am != null) {
+                    ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                    am.getMemoryInfo(mi);
+                    obj.put("ramTotalBytes", mi.totalMem);
+                    obj.put("ramAvailBytes", mi.availMem);
+                    int usedPct = mi.totalMem > 0 ? (int) Math.round((mi.totalMem - mi.availMem) * 100.0 / mi.totalMem) : 0;
+                    obj.put("ramUsedPercent", usedPct);
+                }
+            } catch (Throwable ignored) {}
+
+            // Storage
+            try {
+                StatFs sf = new StatFs(configStore.getSharedDir().getAbsolutePath());
+                obj.put("storageTotalBytes", sf.getTotalBytes());
+                obj.put("storageAvailBytes", sf.getAvailableBytes());
+            } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            try { obj.put("ok", false); obj.put("error", t.getMessage()); } catch (Throwable ignored) {}
+        }
+        return obj.toString();
+    }
+
+    @Override
+    public String notifySystemJson(String title, String body) {
+        JSONObject res = new JSONObject();
+        try {
+            PluginAutomationEngine.getInstance(appContext).sendSystemNotification(title, body);
+            res.put("ok", true);
+        } catch (Throwable t) {
+            try { res.put("ok", false); res.put("error", t.getMessage()); } catch (Throwable ignored) {}
+        }
+        return res.toString();
+    }
+
+    @Override
+    public void vibrateDevice(long durationMs) {
+        try {
+            long ms = Math.max(10L, Math.min(2000L, durationMs));
+            Vibrator vib = (Vibrator) appContext.getSystemService(Context.VIBRATOR_SERVICE);
+            if (vib == null || !vib.hasVibrator()) return;
+            if (Build.VERSION.SDK_INT >= 26) {
+                vib.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+            } else {
+                //noinspection deprecation
+                vib.vibrate(ms);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void shareText(Activity activity, String title, String text) {
+        if (activity == null || activity.isFinishing()) return;
+        activity.runOnUiThread(() -> {
+            try {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                if (title != null && !title.isEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, title);
+                send.putExtra(Intent.EXTRA_TEXT, text != null ? text : "");
+                activity.startActivity(Intent.createChooser(send, title != null && !title.isEmpty() ? title : "分享内容"));
+            } catch (Throwable t) {
+                showToast("调用系统分享失败：" + t.getMessage());
             }
         });
     }

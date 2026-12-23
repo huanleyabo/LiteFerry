@@ -1,665 +1,672 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
-<title>局域网控制台</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>轻渡超级工作台 v6.0</title>
 <style>
-:root{--lf-bg:#F4F5F7;--lf-card:#FFFFFF;--lf-border:#E4E4E7;--lf-text:#111113;--lf-sub:#71717A;--lf-accent:#2563EB;--lf-pill:#F1F5F9;--lf-radius:20px;}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-body{margin:0;padding:10px 16px 36px;background:var(--lf-bg);color:var(--lf-text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
-.tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none;}
-.tabs::-webkit-scrollbar{display:none;}
-.tab{flex:0 0 auto;padding:8px 14px;border-radius:999px;background:var(--lf-card);border:1px solid var(--lf-border);color:var(--lf-sub);font-size:12.5px;font-weight:700;cursor:pointer;transition:transform .12s;}
-.tab:active{transform:scale(.95);}
-.tab.active{background:var(--lf-accent);border-color:var(--lf-accent);color:#fff;}
-.panel{display:none;} .panel.active{display:block;}
-.card{background:var(--lf-card);border:1px solid var(--lf-border);border-radius:var(--lf-radius);padding:16px;margin-bottom:12px;}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
-.title{font-size:15.5px;font-weight:800;margin:0;}
-.sub{font-size:12px;color:var(--lf-sub);line-height:1.45;margin:0;}
-.pill{display:inline-flex;align-items:center;gap:5px;padding:3.5px 10px;border-radius:999px;font-size:11px;font-weight:700;background:var(--lf-pill);color:var(--lf-sub);}
-.pill.ok{background:rgba(16,185,129,.15);color:#10B981;}
-.pill.warn{background:rgba(245,158,11,.15);color:#D97706;}
-.pill.acc{background:rgba(37,99,235,.14);color:var(--lf-accent);}
-.dot{width:7px;height:7px;border-radius:999px;background:currentColor;}
-.item{padding:12px;border-radius:14px;background:var(--lf-pill);margin-top:9px;border:1px solid transparent;}
-.item.clickable{cursor:pointer;}
-.item.clickable:active{opacity:.82;}
-.btn-row{display:flex;gap:8px;margin-top:11px;flex-wrap:wrap;}
-button{border:none;border-radius:12px;padding:9px 14px;font-size:12.5px;font-weight:700;cursor:pointer;background:var(--lf-accent);color:#fff;transition:transform .1s;}
-button:active{transform:scale(.96);}
-button.sec{background:var(--lf-pill);color:var(--lf-text);border:1px solid var(--lf-border);}
-button.danger{background:rgba(239,68,68,.12);color:#DC2626;}
-button.sm{padding:6px 10px;font-size:11.5px;border-radius:10px;}
-input,textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--lf-border);background:var(--lf-bg);color:var(--lf-text);font-size:13px;outline:none;margin-top:6px;font-family:inherit;}
-.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;word-break:break-all;}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
-.chip{padding:6px 11px;border-radius:999px;background:var(--lf-pill);border:1px solid var(--lf-border);font-size:12px;font-weight:700;color:var(--lf-text);cursor:pointer;}
-.chip.active{background:var(--lf-accent);border-color:var(--lf-accent);color:#fff;}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
-.kv-box{padding:11px 12px;border-radius:14px;background:var(--lf-pill);}
-.kv-k{font-size:11px;color:var(--lf-sub);}
-.kv-v{font-size:13.5px;font-weight:800;margin-top:3px;word-break:break-all;}
-.modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.52);display:none;align-items:flex-end;justify-content:center;z-index:99;padding:12px;}
-.modal-mask.show{display:flex;}
-.modal{width:100%;max-width:520px;background:var(--lf-card);border:1px solid var(--lf-border);border-radius:22px;padding:18px;max-height:80vh;overflow:auto;}
-.empty{text-align:center;padding:18px 10px;color:var(--lf-sub);font-size:12.5px;}
+:root{
+  --bg:var(--lf-bg,#0E0F12);
+  --card:var(--lf-card,#181A20);
+  --border:var(--lf-border,rgba(255,255,255,.09));
+  --text:var(--lf-text,#F4F4F5);
+  --sub:var(--lf-sub,#A1A1AA);
+  --accent:var(--lf-accent,#7C3AED);
+  --pill:var(--lf-pill,rgba(255,255,255,.07));
+  --radius:var(--lf-radius,20px);
+  --ok:#10B981;--danger:#EF4444;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;padding:12px 14px 90px;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:14px;line-height:1.45}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;padding:8px 12px;border-radius:999px;background:var(--pill);border:1px solid var(--border);color:var(--sub);font-weight:700;font-size:12.5px;cursor:pointer}
+.tab.active{background:var(--accent);color:#fff;border-color:transparent}
+.panel{display:none}.panel.active{display:block}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 15px;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.row-wrap{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.title{font-size:15px;font-weight:700;margin:0 0 8px}
+.sub{font-size:12px;color:var(--sub)}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.gal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.gal-item{aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--pill);border:1px solid var(--border);position:relative;cursor:pointer}
+.gal-item img{width:100%;height:100%;object-fit:cover;display:block}
+.stat{background:var(--pill);border:1px solid var(--border);border-radius:13px;padding:9px 10px}
+.stat .k{font-size:11px;color:var(--sub)}.stat .v{font-size:15px;font-weight:800;margin-top:2px}
+.btn{border:none;border-radius:11px;padding:8px 12px;font-size:12.5px;font-weight:700;cursor:pointer;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.btn:active{opacity:.82;transform:scale(.98)}
+.btn.sec{background:var(--pill);color:var(--text);border:1px solid var(--border)}
+.btn.ok{background:rgba(16,185,129,.16);color:#10B981;border:1px solid rgba(16,185,129,.35)}
+.btn.danger{background:rgba(239,68,68,.15);color:#EF4444;border:1px solid rgba(239,68,68,.3)}
+.btn.sm{padding:6px 9px;font-size:11.5px;border-radius:9px}
+.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--pill);color:var(--sub)}
+.badge.on{background:rgba(16,185,129,.18);color:#10B981}
+.item{padding:10px 0;border-top:1px solid var(--border)}
+.item:first-child{border-top:none;padding-top:2px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;word-break:break-all}
+.term{background:#090A0D;color:#A7F3D0;border:1px solid var(--border);border-radius:12px;padding:10px;font-family:ui-monospace,monospace;font-size:11.5px;max-height:170px;overflow:auto;white-space:pre-wrap;margin-top:8px}
+.inp,select,textarea{width:100%;padding:8px 11px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;outline:none}
+.switch{position:relative;width:42px;height:23px;border-radius:999px;background:rgba(161,161,170,.35);cursor:pointer;flex:0 0 auto;transition:.18s}
+.switch.on{background:var(--ok)}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#fff;transition:.18s}
+.switch.on::after{left:22px}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;padding:16px;z-index:99}
+.modal-bg.open{display:flex}
+.modal{width:100%;max-width:440px;max-height:85vh;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:16px}
 </style>
 </head>
 <body>
-<div class="tabs" id="tabs">
-  <div class="tab active" data-tab="overview">引擎中控</div>
-  <div class="tab" data-tab="radar">设备雷达</div>
-  <div class="tab" data-tab="files">文件与便签</div>
-  <div class="tab" data-tab="events">实时事件流</div>
-  <div class="tab" data-tab="services">配置与服务</div>
+<div class="tabs" id="tabBar">
+  <div class="tab active" data-tab="ctrl">📱 无线反控 & APK</div>
+  <div class="tab" data-tab="micro">🌐 相册 & 微服务</div>
+  <div class="tab" data-tab="sync">⚡ 开机 & 协同</div>
+  <div class="tab" data-tab="auto">🤖 后台自动化</div>
+  <div class="tab" data-tab="files">🗂 文件 Pro</div>
+  <div class="tab" data-tab="sec">🛡️ 安全 & 增强</div>
 </div>
 
-<!-- Tab 1: 三引擎中控 + 局域网 Web 挂载 -->
-<div class="panel active" id="p-overview">
+<!-- 1. 无线玩机反控 & APK提取 -->
+<div class="panel active" id="panel-ctrl">
   <div class="card">
+    <div class="row" style="margin-bottom:8px">
+      <div>
+        <div class="title" style="margin:0">Shizuku / Root 无线控制底座</div>
+        <div class="sub" id="shizukuStat">正在检测权限...</div>
+      </div>
+      <button class="btn sec sm" id="btnReqShizuku">申请授权</button>
+    </div>
+    <div class="row-wrap" style="margin-bottom:9px">
+      <button class="btn sm" id="btnShot">📸 实时截屏</button>
+      <button class="btn sec sm" data-key="3">桌面</button>
+      <button class="btn sec sm" data-key="4">返回</button>
+      <button class="btn sec sm" data-key="24">音量+</button>
+      <button class="btn sec sm" data-key="25">音量-</button>
+      <button class="btn sec sm" data-key="85">播放/暂停</button>
+    </div>
     <div class="row">
-      <div class="title">三大核心引擎</div>
-      <span class="pill acc" id="localIpPill">本机 IP 检测中</span>
+      <input class="inp mono" id="inpCmd" value="getprop ro.product.model && uname -a" placeholder="输入 Shell 命令（通过 Shizuku / Root 执行）">
+      <button class="btn sm" id="btnRunCmd" style="flex:0 0 auto">执行</button>
     </div>
-    <div class="item">
-      <div class="row">
-        <div><b>极速快传</b><div class="sub mono" id="ftDetail">-</div></div>
-        <span class="pill" id="ftState"><span class="dot"></span>未启动</span>
-      </div>
-      <div class="btn-row">
-        <button class="sm" id="btnFtToggle" onclick="toggleFt()">启动快传</button>
-        <button class="sm sec" onclick="openBuiltIn('core.fast_transfer')">进入页面</button>
-        <button class="sm sec" onclick="copyFtUrl()">复制地址</button>
-      </div>
-    </div>
-    <div class="item">
-      <div class="row">
-        <div><b>掌上 NAS</b><div class="sub mono" id="nasDetail">WebDAV / SMB2 / FTP / SFTP</div></div>
-        <span class="pill" id="nasState"><span class="dot"></span>已停止</span>
-      </div>
-      <div class="btn-row">
-        <button class="sm" id="btnNasToggle" onclick="toggleNas()">启动 NAS</button>
-        <button class="sm sec" onclick="openBuiltIn('core.pocket_nas')">进入页面</button>
-      </div>
-    </div>
-    <div class="item">
-      <div class="row">
-        <div><b>外网穿透</b><div class="sub mono" id="tunDetail">Cloudflare / bore TCP</div></div>
-        <span class="pill" id="tunState"><span class="dot"></span>未启动</span>
-      </div>
-      <div class="btn-row">
-        <button class="sm sec" onclick="openTunnel(0)">打开穿透</button>
-        <button class="sm sec" onclick="copyTunnelUrl()" id="btnCopyTun" style="display:none">复制公网地址</button>
-      </div>
-    </div>
+    <div class="term" id="cmdOut">等待执行命令...</div>
   </div>
 
   <div class="card">
-    <div class="row">
-      <div class="title">跨设备局域网面板 (/p/)</div>
-      <span class="pill" id="mountPill"><span class="dot"></span>未挂载</span>
+    <div class="row" style="margin-bottom:8px">
+      <div>
+        <div class="title" style="margin:0">免 Root 一键提取已装 App 安装包</div>
+        <div class="sub">提取后自动放入共享目录，电脑扫码直接下 APK</div>
+      </div>
+      <button class="btn sec sm" id="btnLoadApps">加载应用</button>
     </div>
-    <p class="sub" style="margin-top:6px">开启极速快传后，电脑或手机在同一 Wi-Fi 下可直接浏览器打开本插件控制台，下载共享文件、查看实时事件流与同步剪贴板。</p>
-    <div class="item mono" id="mountUrl">-</div>
-    <div class="btn-row">
-      <button onclick="showMountQr()">扫码在电脑打开</button>
-      <button class="sec" onclick="copyMountUrl()">复制地址</button>
-      <button class="sec" onclick="openTunnelMount()">外网穿透此面板</button>
-    </div>
+    <input class="inp" id="inpAppFilter" placeholder="搜索应用名或包名..." style="margin-bottom:8px">
+    <div id="appsList"><div class="sub">点击右上角「加载应用」列出本机已安装的第三方应用</div></div>
   </div>
 </div>
 
-<!-- Tab 2: 局域网设备雷达（零 JSON 甩屏） -->
-<div class="panel" id="p-radar">
+<!-- 2. 手机微服务器：相册直出 & 收集箱 & SQLite -->
+<div class="panel" id="panel-micro">
   <div class="card">
-    <div class="row">
-      <div class="title">局域网设备雷达</div>
-      <span class="pill acc" id="radarBadge">就绪</span>
-    </div>
-    <div class="chips" id="portPresets">
-      <div class="chip" data-port="8080">8080 快传</div>
-      <div class="chip" data-port="8088">8088 NAS</div>
-      <div class="chip" data-port="80">80 HTTP</div>
-      <div class="chip" data-port="22">22 SSH</div>
-      <div class="chip" data-port="3000">3000 Dev</div>
-      <div class="chip" data-port="5000">5000 群晖</div>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <input id="scanHost" value="127.0.0.1" placeholder="目标 IP（单机探测）" style="flex:1.4;margin-top:0"/>
-      <input id="scanPort" type="number" value="8080" placeholder="端口" style="flex:0.8;margin-top:0"/>
-    </div>
-    <div class="btn-row">
-      <button onclick="scanSubnet()" id="btnScanNet">扫描同网段设备</button>
-      <button class="sec" onclick="probeOne()">探测单机端口</button>
-    </div>
-    <div id="radarList" style="margin-top:10px">
-      <div class="empty">选择上方端口芯片并点击「扫描同网段设备」，自动发现局域网内在线服务</div>
-    </div>
-  </div>
-</div>
-
-<!-- Tab 3: 共享文件浏览器 + 在线编辑 + 共享便签 -->
-<div class="panel" id="p-files">
-  <div class="card">
-    <div class="row">
-      <div class="title">共享文件空间</div>
-      <div style="display:flex;gap:6px">
-        <button class="sm sec" onclick="promptMkdir()">新建目录</button>
-        <button class="sm sec" onclick="refreshFiles()">刷新</button>
+    <div class="row" style="margin-bottom:6px">
+      <div>
+        <div class="title" style="margin:0">电脑端超级控制台 & 文件收集箱</div>
+        <div class="sub">电脑浏览器扫码直连：远程看屏、提 APK、看相册、拖文件进收集箱</div>
       </div>
     </div>
-    <div class="row" style="margin-top:8px">
-      <span class="sub mono" id="curDirLabel">/ 根目录</span>
-      <button class="sm sec" id="btnUpDir" onclick="goParentDir()" style="display:none">返回上级</button>
+    <div class="row-wrap">
+      <button class="btn sm" id="btnOpenWebQr">📱 电脑扫码直连控制台</button>
+      <button class="btn ok sm" id="btnPublishTunnel">🌍 一键外网穿透发布</button>
     </div>
-    <div id="fileList"></div>
   </div>
 
   <div class="card">
     <div class="row">
-      <div class="title">共享便签（与局域网实时同步）</div>
-      <button class="sm sec" onclick="pasteFromClipboard()">粘贴剪贴板</button>
+      <div>
+        <div class="title" style="margin:0">手机真实相册免拷贝直出</div>
+        <div class="sub">直接读取 MediaStore，电脑/电视浏览器秒看原图</div>
+      </div>
+      <button class="btn sec sm" id="btnLoadGallery">读取相册</button>
     </div>
-    <input id="noteTitle" placeholder="标题（可选，如：临时链接 / 验证码）"/>
-    <textarea id="noteBody" rows="2" placeholder="输入内容，点击发布后局域网网页端立即可见..."></textarea>
-    <div class="btn-row"><button onclick="addNote()">发布到共享便签</button></div>
-    <div id="noteList"></div>
+    <div class="gal-grid" id="galGrid"></div>
   </div>
-</div>
 
-<!-- Tab 4: 实时事件瀑布流 -->
-<div class="panel" id="p-events">
   <div class="card">
-    <div class="row">
-      <div class="title">全链路事件瀑布流</div>
-      <span class="pill ok" id="evCount">0 条</span>
+    <div class="row" style="margin-bottom:8px">
+      <div class="title" style="margin:0">内置 SQLite 知识库 / 随手记</div>
+      <button class="btn sm" id="btnAddDoc">+ 存入条目</button>
     </div>
-    <div class="chips" id="evFilters">
-      <div class="chip active" data-f="*">全部</div>
-      <div class="chip" data-f="transfer.">文件传输</div>
-      <div class="chip" data-f="engine.">引擎状态</div>
-      <div class="chip" data-f="note.">共享便签</div>
+    <div class="row" style="margin-bottom:8px">
+      <input class="inp" id="inpDbSearch" placeholder="关键词全文搜索...">
+      <button class="btn sec sm" id="btnDbSearch" style="flex:0 0 auto">搜索</button>
     </div>
-    <div class="btn-row">
-      <button class="sm" onclick="emitTestEvent()">发送测试事件</button>
-      <button class="sm sec" onclick="loadEventHistory()">同步历史</button>
-    </div>
-    <div id="evList" style="margin-top:6px"></div>
+    <div id="dbList"></div>
   </div>
 </div>
 
-<!-- Tab 5: 声明式配置与宿主服务 -->
-<div class="panel" id="p-services">
+<!-- 3. 跨设备协同：Wake-on-LAN & 状态 & 引擎 -->
+<div class="panel" id="panel-sync">
   <div class="card">
-    <div class="row">
-      <div class="title">插件声明式配置</div>
-      <button class="sm sec" onclick="resetCfg()">恢复默认</button>
+    <div class="row" style="margin-bottom:8px">
+      <div>
+        <div class="title" style="margin:0">Wake-on-LAN 远程开机电脑</div>
+        <div class="sub">双广播域魔术包，一键唤醒家里/宿舍台式机</div>
+      </div>
+      <button class="btn sm" id="btnAddWol">+ 添加电脑</button>
     </div>
-    <p class="sub" style="margin-top:4px">可在「插件中心 → 配置」中图形化编辑，保存后自动同步生效。</p>
-    <div class="grid2" id="cfgGrid"></div>
+    <div id="wolList"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:8px">
+      <div class="title" style="margin:0">手机硬件状态 & 三引擎联动</div>
+      <button class="btn sec sm" id="btnRefreshSync">刷新</button>
+    </div>
+    <div class="grid3" style="margin-bottom:10px">
+      <div class="stat"><div class="k">电量/温度</div><div class="v" id="stBatt">--</div></div>
+      <div class="stat"><div class="k">内存占用</div><div class="v" id="stRam">--</div></div>
+      <div class="stat"><div class="k">可用存储</div><div class="v" id="stDisk">--</div></div>
+    </div>
+    <div class="row-wrap">
+      <button class="btn sm" id="btnToggleFt">快传引擎</button>
+      <button class="btn sec sm" id="btnToggleNas">NAS 引擎</button>
+      <button class="btn sec sm" id="btnKeepScreen">💡 常亮：关</button>
+      <button class="btn sec sm" id="btnNotifyNow">🔔 测试通知</button>
+    </div>
+  </div>
+</div>
+
+<!-- 4. 后台自动化 -->
+<div class="panel" id="panel-auto">
+  <div class="card">
+    <div class="row" style="margin-bottom:6px">
+      <div>
+        <div class="title" style="margin:0">后台事件自动化引擎</div>
+        <div class="sub">关闭插件后仍在后台自动归档图片、解压 ZIP 与推通知</div>
+      </div>
+      <button class="btn sm" id="btnNewRule">+ 新建</button>
+    </div>
+    <div id="rulesList"></div>
   </div>
   <div class="card">
-    <div class="title">宿主服务注册状态</div>
-    <div class="chips" id="svcGrid"></div>
+    <div class="row" style="margin-bottom:6px"><div class="title" style="margin:0">最近执行日志</div><button class="btn sec sm" id="btnTestWh">测试 Webhook</button></div>
+    <div id="autoLogs"></div>
   </div>
 </div>
 
-<!-- 文本阅读与在线编辑抽屉 -->
-<div class="modal-mask" id="editorMask" onclick="if(event.target===this)closeEditor()">
-  <div class="modal">
-    <div class="row">
-      <div class="title mono" id="editorTitle">文件预览</div>
-      <button class="sm sec" onclick="closeEditor()">关闭</button>
+<!-- 5. 文件 Pro -->
+<div class="panel" id="panel-files">
+  <div class="card">
+    <div class="row-wrap" style="margin-bottom:10px">
+      <button class="btn sm" id="btnPickImport">📱 原生选文件导入</button>
+      <button class="btn ok sm" id="btnZipSel">📦 打包 ZIP (<span id="zipCount">0</span>)</button>
+      <button class="btn sec sm" id="btnReloadFiles">刷新</button>
     </div>
-    <textarea id="editorText" rows="12" class="mono" style="margin-top:10px"></textarea>
-    <div class="btn-row">
-      <button onclick="saveEditor()">保存修改</button>
-      <button class="sec" onclick="copyEditor()">复制全文</button>
+    <div class="row" style="margin-bottom:6px">
+      <div class="sub mono" id="filePathLabel">目录：/</div>
+      <button class="btn sec sm" id="btnUpDir" style="display:none">↑ 上一级</button>
     </div>
+    <div id="filesList"></div>
   </div>
 </div>
 
 
-<div class="modal-mask" id="mkdirMask" onclick="if(event.target===this)closeMkdir()">
-  <div class="modal">
-    <div class="row"><div class="title">新建文件夹</div><button class="sm sec" onclick="closeMkdir()">取消</button></div>
-    <input id="mkdirInput" placeholder="输入文件夹名称"/>
-    <div class="btn-row"><button onclick="doMkdir()">确认创建</button></div>
-  </div>
-</div>
-<div class="modal-mask" id="confirmMask" onclick="if(event.target===this)closeConfirm()">
-  <div class="modal">
-    <div class="title" id="confirmTitle">确认删除</div>
-    <p class="sub" id="confirmDesc" style="margin-top:8px"></p>
-    <div class="btn-row">
-      <button class="danger" onclick="doConfirm()">确认删除</button>
-      <button class="sec" onclick="closeConfirm()">取消</button>
+<!-- 6. v9.3 安全体系、SDK 规范与 P2 能力增强 -->
+<div class="panel" id="panel-sec">
+  <div class="card">
+    <div class="row" style="margin-bottom:8px">
+      <div><div class="title" style="margin:0">🔐 P0 局域网与外网穿透 Token</div><div class="sub" id="secSdkMeta">SDK 9.3.0 · apiLevel 4</div></div>
+      <div class="switch on" id="swLanToken"></div>
+    </div>
+    <div class="term mono" id="secTokenBox" style="margin-bottom:8px">正在读取 Token...</div>
+    <div class="row-wrap">
+      <button class="btn sm" id="btnCopyToken">📋 复制 Token</button>
+      <button class="btn danger sm" id="btnRotateToken">🔄 轮换新 Token</button>
+      <button class="btn sec sm" id="btnTestClipAuth">✂️ 授权读剪贴板</button>
     </div>
   </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:8px">
+      <div class="title" style="margin:0">🛡️ 声明权限分级与永久授权</div>
+      <button class="btn danger sm" id="btnRevokeGrants">撤销全部授权</button>
+    </div>
+    <div id="secPermsList" class="row-wrap" style="margin-bottom:8px"></div>
+    <div class="sub" id="secGrantsText">永久授权：无</div>
+  </div>
+
+  <div class="card">
+    <div class="title">🚀 P2 增强：递归监听 · WebDAV · 跨设备同步 · IPC</div>
+    <div class="row-wrap" style="margin-bottom:8px">
+      <button class="btn sm" id="btnWatchRec">👁️ 开启递归目录监听</button>
+      <button class="btn sec sm" id="btnUnwatchRec">⏹ 停止监听</button>
+      <button class="btn ok sm" id="btnIpcDemo">🔗 注册并探测 IPC 服务</button>
+    </div>
+    <div class="row" style="gap:6px;margin-bottom:8px">
+      <input class="inp mono" id="inpRemoteSync" placeholder="远端轻渡地址，如 http://192.168.1.88:8080">
+      <button class="btn sm" id="btnRemoteSync" style="flex:0 0 auto">跨机拉取</button>
+    </div>
+    <div class="row" style="gap:6px;margin-bottom:8px">
+      <input class="inp mono" id="inpWebdavUrl" placeholder="WebDAV 地址，如 http://192.168.1.10:5244/dav">
+      <button class="btn sec sm" id="btnWebdavList" style="flex:0 0 auto">列举</button>
+    </div>
+    <div class="term mono" id="p2LogBox">等待事件（file.changed / task.progress / ipc.call）...</div>
+  </div>
 </div>
+
+<div class="modal-bg" id="modalBg"><div class="modal" id="modalBody"></div></div>
+
 <script>
-var LF = null;
-var evDispose = null;
-var evItems = [];
-var curEvFilter = '*';
-var mountInfo = {};
-var lastEngine = {};
-var lastNet = {};
-var curSubPath = '';
-var editingPath = '';
+(function(){
+  var allApps = [];
+  var curDir = '';
+  var selectedPaths = {};
+  var keepScreen = false;
+  var lastEngine = {};
+  var lastMount = {};
 
-function sdk(){
-  if(LF) return LF;
-  if(window.LiteFerry){ LF = window.LiteFerry; return LF; }
-  return null;
-}
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function fmtBytes(b){ b=Number(b||0); if(b<1024)return b+' B'; if(b<1048576)return (b/1024).toFixed(1)+' KB'; if(b<1073741824)return (b/1048576).toFixed(1)+' MB'; return (b/1073741824).toFixed(2)+' GB'; }
+  function openModal(html){ $('modalBody').innerHTML = html; $('modalBg').classList.add('open'); }
+  function closeModal(){ $('modalBg').classList.remove('open'); $('modalBody').innerHTML = ''; }
+  $('modalBg').addEventListener('click', function(e){ if(e.target===$('modalBg')) closeModal(); });
 
-function esc(s){
-  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
-    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-  });
-}
-
-function fmtBytes(b){
-  b = Number(b) || 0;
-  if(b < 1024) return b + ' B';
-  if(b < 1048576) return (b/1024).toFixed(1) + ' KB';
-  if(b < 1073741824) return (b/1048576).toFixed(1) + ' MB';
-  return (b/1073741824).toFixed(2) + ' GB';
-}
-
-function fmtTime(ts){
-  var d = new Date(ts || Date.now());
-  return d.toTimeString().slice(0,8);
-}
-
-function switchTab(name){
-  document.querySelectorAll('.tab').forEach(function(t){ t.classList.toggle('active', t.dataset.tab === name); });
-  document.querySelectorAll('.panel').forEach(function(p){ p.classList.toggle('active', p.id === 'p-' + name); });
-}
-
-document.getElementById('tabs').addEventListener('click', function(e){
-  var t = e.target.closest('.tab');
-  if(!t) return;
-  switchTab(t.dataset.tab);
-  var s = sdk(); if(s) s.ui.haptic();
-});
-
-document.getElementById('portPresets').addEventListener('click', function(e){
-  var c = e.target.closest('.chip');
-  if(!c) return;
-  document.getElementById('scanPort').value = c.dataset.port;
-  document.querySelectorAll('#portPresets .chip').forEach(function(x){ x.classList.toggle('active', x === c); });
-  var s = sdk(); if(s) s.ui.haptic();
-});
-
-document.getElementById('evFilters').addEventListener('click', function(e){
-  var c = e.target.closest('.chip');
-  if(!c) return;
-  curEvFilter = c.dataset.f;
-  document.querySelectorAll('#evFilters .chip').forEach(function(x){ x.classList.toggle('active', x === c); });
-  renderEvents();
-});
-
-function renderOverview(){
-  var s = sdk(); if(!s) return;
-  lastEngine = s.engine.getStatus() || {};
-  lastNet = s.network.getInfo() || {};
-  var ft = lastEngine.fastTransfer || {};
-  var nas = lastEngine.pocketNas || {};
-  var tun = lastEngine.natTunnel || {};
-  var ip = lastNet.localIp || '127.0.0.1';
-
-  document.getElementById('localIpPill').textContent = ip;
-
-  var ftOn = !!ft.running;
-  document.getElementById('ftState').className = 'pill ' + (ftOn ? 'ok' : '');
-  document.getElementById('ftState').innerHTML = '<span class="dot"></span>' + (ftOn ? ('运行中 · ' + (ft.onlineUsers||0) + ' 人') : '未启动');
-  document.getElementById('ftDetail').textContent = ftOn ? (ft.url || ('http://' + ip + ':' + (ft.port||8080))) : ('端口 ' + (ft.port||8080) + ' 待启动');
-  document.getElementById('btnFtToggle').textContent = ftOn ? '停止快传' : '启动快传';
-
-  var nasOn = !!nas.running;
-  document.getElementById('nasState').className = 'pill ' + (nasOn ? 'ok' : '');
-  document.getElementById('nasState').innerHTML = '<span class="dot"></span>' + (nasOn ? '运行中' : '已停止');
-  document.getElementById('nasDetail').textContent = nasOn ? ('WebDAV :' + (nas.httpPort||8088) + (nas.smb ? (' · SMB :' + nas.smbPort) : '') + (nas.ftp ? (' · FTP :' + nas.ftpPort) : '')) : 'WebDAV / SMB2 / FTP / SFTP';
-  document.getElementById('btnNasToggle').textContent = nasOn ? '停止 NAS' : '启动 NAS';
-
-  var tunOn = !!tun.running;
-  var liveMap = tun.liveUrls || {};
-  var firstUrl = '';
-  for(var k in liveMap){ if(liveMap[k]){ firstUrl = liveMap[k]; break; } }
-  document.getElementById('tunState').className = 'pill ' + (tunOn ? 'ok' : '');
-  document.getElementById('tunState').innerHTML = '<span class="dot"></span>' + (tunOn ? '已连通' : '未启动');
-  document.getElementById('tunDetail').textContent = firstUrl || (tunOn ? (tun.summary || '外网通道运行中') : 'Cloudflare / bore TCP');
-  document.getElementById('btnCopyTun').style.display = firstUrl ? 'inline-block' : 'none';
-  document.getElementById('btnCopyTun').dataset.url = firstUrl;
-
-  mountInfo = s.http.getMountInfo() || {};
-  var mounted = !!mountInfo.mounted;
-  document.getElementById('mountPill').className = 'pill ' + (mounted ? 'ok' : 'warn');
-  document.getElementById('mountPill').innerHTML = '<span class="dot"></span>' + (mounted ? '已在线挂载' : '需启动快传');
-  document.getElementById('mountUrl').textContent = mountInfo.baseUrl || '-';
-}
-
-function toggleFt(){
-  var s = sdk(); if(!s) return;
-  var on = !!(lastEngine.fastTransfer && lastEngine.fastTransfer.running);
-  if(on){ s.engine.stopFastTransfer(); s.ui.toast('正在停止极速快传'); }
-  else { s.engine.startFastTransfer(); s.ui.toast('正在启动极速快传'); }
-  setTimeout(renderOverview, 700);
-}
-function toggleNas(){
-  var s = sdk(); if(!s) return;
-  var on = !!(lastEngine.pocketNas && lastEngine.pocketNas.running);
-  if(on){ s.engine.stopPocketNas(); s.ui.toast('正在停止掌上 NAS'); }
-  else { s.engine.startPocketNas(); s.ui.toast('正在启动掌上 NAS'); }
-  setTimeout(renderOverview, 700);
-}
-function openBuiltIn(id){ var s = sdk(); if(s) s.engine.openBuiltIn(id); }
-function openTunnel(port){ var s = sdk(); if(s) s.engine.openTunnel(port || 0); }
-function openTunnelMount(){ var s = sdk(); if(s) s.engine.openTunnel(mountInfo.port || 8080); }
-function copyFtUrl(){
-  var s = sdk(); if(!s) return;
-  var url = (lastEngine.fastTransfer && lastEngine.fastTransfer.url) || '';
-  if(url) s.ui.copyText('极速快传地址', url);
-}
-function copyTunnelUrl(){
-  var s = sdk(); if(!s) return;
-  var u = document.getElementById('btnCopyTun').dataset.url;
-  if(u) s.ui.copyText('公网穿透地址', u);
-}
-function copyMountUrl(){
-  var s = sdk(); if(!s) return;
-  if(mountInfo.baseUrl) s.ui.copyText('插件局域网面板', mountInfo.baseUrl);
-}
-function showMountQr(){
-  var s = sdk(); if(!s) return;
-  mountInfo = s.http.getMountInfo() || {};
-  if(!mountInfo.mounted){ s.ui.toast('请先启动极速快传'); return; }
-  var title = s.config.get('lanTitle', '轻渡局域网控制台');
-  s.ui.showQrCard('LAN CONSOLE', title, mountInfo.baseUrl, '同一 Wi-Fi 下扫码即可在电脑或手机浏览器打开', '#2563EB');
-}
-
-function renderRadarCards(list, port){
-  var el = document.getElementById('radarList');
-  if(!list || !list.length){
-    el.innerHTML = '<div class="empty">端口 ' + esc(port) + ' 暂未发现开放设备，可切换端口芯片重试</div>';
-    return;
+  function switchTab(name){
+    var tabs=document.querySelectorAll('.tab'), panels=document.querySelectorAll('.panel');
+    for(var i=0;i<tabs.length;i++) tabs[i].classList.toggle('active', tabs[i].getAttribute('data-tab')===name);
+    for(var j=0;j<panels.length;j++) panels[j].classList.toggle('active', panels[j].id==='panel-'+name);
+    if(name==='ctrl') refreshCtrl();
+    if(name==='micro') refreshDb();
+    if(name==='sync') refreshSync();
+    if(name==='auto') refreshAuto();
+    if(name==='files') refreshFiles();
+    if(name==='sec') refreshSec();
   }
-  el.innerHTML = list.map(function(d){
-    var url = 'http://' + d.host + ':' + d.port;
-    var lat = Number(d.latencyMs || d.rttMs || 0);
-    var cls = lat < 30 ? 'ok' : 'warn';
-    return '<div class="item">'
-      + '<div class="row"><b class="mono">' + esc(d.host) + ':' + esc(d.port) + '</b><span class="pill ' + cls + '">' + lat + ' ms</span></div>'
-      + '<div class="btn-row">'
-      + '<button class="sm sec" onclick="copyStr(' + JSON.stringify(url) + ')">复制地址</button>'
-      + '<button class="sm sec" onclick="openExt(' + JSON.stringify(url) + ')">浏览器打开</button>'
-      + '<button class="sm" onclick="openTunnel(' + Number(d.port) + ')">一键穿透</button>'
-      + '</div></div>';
-  }).join('');
-}
+  $('tabBar').addEventListener('click', function(e){
+    var t=e.target.closest('.tab'); if(t){ window.LiteFerry.ui.haptic(); switchTab(t.getAttribute('data-tab')); }
+  });
 
-function copyStr(str){ var s = sdk(); if(s) s.ui.copyText('地址', str); }
-function openExt(url){ var s = sdk(); if(s) s.ui.openExternalUrl(url); }
+  function refreshCtrl(){
+    var st = window.LiteFerry.shizuku.getStatus() || {};
+    var txt = st.readyMode === 'shizuku' ? '✅ Shizuku 已就绪（满血无线反控可用）'
+      : (st.readyMode === 'root' ? '✅ Root 权限已就绪'
+      : (st.shizukuInstalled ? '⚠️ 已安装 Shizuku，请启动服务并点右侧「申请授权」' : '未检测到 Shizuku/Root（免 Root 的 APK 提取与相册直出仍可正常用）'));
+    $('shizukuStat').textContent = txt;
+  }
 
-function probeOne(){
-  var s = sdk(); if(!s) return;
-  var host = document.getElementById('scanHost').value.trim() || (lastNet.localIp || '127.0.0.1');
-  var port = parseInt(document.getElementById('scanPort').value, 10) || 8080;
-  document.getElementById('radarBadge').textContent = '探测中...';
-  s.network.checkPort(host, port, 900).then(function(res){
-    document.getElementById('radarBadge').textContent = res && res.open ? '端口开放' : '未开放';
-    if(res && res.open){
-      renderRadarCards([{host: res.host || host, port: res.port || port, latencyMs: res.latencyMs || 1}], port);
-    } else {
-      document.getElementById('radarList').innerHTML = '<div class="empty">' + esc(host) + ':' + esc(port) + ' 未开放或连接超时</div>';
+  $('btnReqShizuku').onclick = function(){ window.LiteFerry.shizuku.requestPermission(); setTimeout(refreshCtrl, 1200); };
+  $('btnRunCmd').onclick = function(){
+    var cmd = ($('inpCmd').value||'').trim();
+    if(!cmd) return;
+    $('cmdOut').textContent = '执行中...';
+    window.LiteFerry.shizuku.exec(cmd).then(function(r){
+      if(r && r.ok) $('cmdOut').textContent = '[' + r.mode + ' · ' + r.durationMs + 'ms]\n' + (r.stdout || '(无输出)');
+      else $('cmdOut').textContent = '❌ 失败：' + (r && (r.stderr || r.error) || '未知错误');
+    });
+  };
+  $('btnShot').onclick = function(){
+    window.LiteFerry.ui.toast('正在抓拍实时屏幕...');
+    window.LiteFerry.shizuku.screenshot().then(function(r){
+      if(r && r.ok) {
+        openModal('<div class="title">实时截屏 (' + fmtBytes(r.size) + ')</div><img src="' + esc(r.url) + '" style="width:100%;border-radius:12px;margin-bottom:10px"><div class="row"><button class="btn sec" style="flex:1" id="mClose">关闭</button><button class="btn" style="flex:1" id="mShareShot">系统分享</button></div>');
+        $('mClose').onclick = closeModal;
+        $('mShareShot').onclick = function(){ window.LiteFerry.files.shareFile(r.path); };
+      } else {
+        window.LiteFerry.ui.toast(r && r.error || '截屏失败');
+      }
+    });
+  };
+  $('panel-ctrl').addEventListener('click', function(e){
+    var kb = e.target.closest('[data-key]');
+    if(kb){
+      var code = parseInt(kb.getAttribute('data-key'), 10);
+      window.LiteFerry.shizuku.keyEvent(code).then(function(r){
+        window.LiteFerry.ui.toast(r && r.ok ? '已发送按键' : (r && r.error || '需要 Shizuku 授权'));
+      });
+    }
+    var ex = e.target.closest('[data-extract-pkg]');
+    if(ex){
+      var pkg = ex.getAttribute('data-extract-pkg');
+      window.LiteFerry.ui.toast('正在提取 APK...');
+      window.LiteFerry.apps.extractApk(pkg).then(function(r){
+        if(r && r.ok){
+          window.LiteFerry.ui.showQrCard('APK 已提取', r.name, r.downloadUrl, fmtBytes(r.size) + ' · 扫码或电脑直接下载', '#7C3AED');
+        } else {
+          window.LiteFerry.ui.toast('提取失败：' + (r && r.error || ''));
+        }
+      });
     }
   });
-}
 
-function scanSubnet(){
-  var s = sdk(); if(!s) return;
-  var port = parseInt(document.getElementById('scanPort').value, 10) || 8080;
-  var btn = document.getElementById('btnScanNet');
-  btn.disabled = true; btn.textContent = '扫描中...';
-  document.getElementById('radarBadge').textContent = '扫描中';
-  document.getElementById('radarList').innerHTML = '<div class="empty">正在并发探测同网段 :' + esc(port) + '，请稍候...</div>';
-  s.network.scanSubnetPorts(port, 240).then(function(res){
-    btn.disabled = false; btn.textContent = '扫描同网段设备';
-    var hosts = (res && Array.isArray(res.hosts)) ? res.hosts : [];
-    document.getElementById('radarBadge').textContent = '发现 ' + hosts.length + ' 台';
-    renderRadarCards(hosts, port);
-  });
-}
-
-function refreshFiles(){
-  var s = sdk(); if(!s) return;
-  document.getElementById('curDirLabel').textContent = curSubPath ? ('/' + curSubPath) : '/ 根目录';
-  document.getElementById('btnUpDir').style.display = curSubPath ? 'inline-block' : 'none';
-  var res = s.files.listShared(curSubPath) || {};
-  var items = Array.isArray(res.items) ? res.items : [];
-  var el = document.getElementById('fileList');
-  if(!items.length){
-    el.innerHTML = '<div class="empty">当前目录暂无文件</div>';
-  } else {
-    el.innerHTML = items.map(function(f){
-      var isText = !f.isDir && /\.(txt|md|json|log|xml|html|css|js|yml|yaml|ini|conf|sh|py|java|csv)$/i.test(f.name);
-      var meta = f.isDir ? '文件夹' : fmtBytes(f.size);
-      var btns = f.isDir
-        ? '<button class="sm sec" onclick="enterDir(' + JSON.stringify(f.path) + ')">进入</button>'
-        : (isText ? '<button class="sm" onclick="openEditor(' + JSON.stringify(f.path) + ',' + JSON.stringify(f.name) + ')">阅读/编辑</button>' : '')
-          + '<button class="sm sec" onclick="copyStr(' + JSON.stringify(f.downloadUrl || '') + ')">复制链接</button>'
-          + '<button class="sm sec" onclick="qrFile(' + JSON.stringify(f.name) + ',' + JSON.stringify(f.downloadUrl || '') + ')">二维码</button>';
-      btns += '<button class="sm danger" onclick="delFile(' + JSON.stringify(f.path) + ',' + JSON.stringify(f.name) + ')">删除</button>';
-      return '<div class="item"><div class="row"><b class="mono" style="flex:1">' + (f.isDir ? '[目录] ' : '') + esc(f.name) + '</b><span class="sub">' + meta + '</span></div>'
-        + '<div class="btn-row">' + btns + '</div></div>';
+  function renderApps(){
+    var kw = ($('inpAppFilter').value||'').trim().toLowerCase();
+    var list = allApps.filter(function(a){
+      return !kw || (a.name||'').toLowerCase().indexOf(kw)>=0 || (a.packageName||'').toLowerCase().indexOf(kw)>=0;
+    }).slice(0, 60);
+    if(!list.length){ $('appsList').innerHTML = '<div class="sub">无匹配应用</div>'; return; }
+    $('appsList').innerHTML = list.map(function(a){
+      return '<div class="item row"><div style="min-width:0;flex:1"><b>' + esc(a.name) + '</b> <span class="sub">v' + esc(a.versionName) + '</span>'
+        + '<div class="sub mono">' + esc(a.packageName) + ' · ' + fmtBytes(a.sizeBytes) + '</div></div>'
+        + '<button class="btn sm" data-extract-pkg="' + esc(a.packageName) + '">提取 APK</button></div>';
     }).join('');
   }
-  refreshNotes();
-}
-
-function enterDir(p){ curSubPath = p || ''; refreshFiles(); }
-function goParentDir(){
-  if(!curSubPath) return;
-  var i = curSubPath.lastIndexOf('/');
-  curSubPath = i > 0 ? curSubPath.slice(0, i) : '';
-  refreshFiles();
-}
-function promptMkdir(){
-  document.getElementById('mkdirInput').value = '';
-  document.getElementById('mkdirMask').classList.add('show');
-  setTimeout(function(){ document.getElementById('mkdirInput').focus(); }, 80);
-}
-function closeMkdir(){ document.getElementById('mkdirMask').classList.remove('show'); }
-function doMkdir(){
-  var s = sdk(); if(!s) return;
-  var name = document.getElementById('mkdirInput').value.trim();
-  if(!name){ s.ui.toast('请输入文件夹名称'); return; }
-  var target = curSubPath ? (curSubPath + '/' + name) : name;
-  var r = s.files.mkdir(target);
-  closeMkdir();
-  s.ui.toast(r && r.ok ? '目录已创建' : ('创建失败：' + (r && r.error || '')));
-  refreshFiles();
-}
-function openEditor(path, name){
-  var s = sdk(); if(!s) return;
-  var r = s.files.readSharedText(path);
-  if(!r || !r.ok){ s.ui.toast((r && r.error) || '无法读取该文件'); return; }
-  editingPath = path;
-  document.getElementById('editorTitle').textContent = name;
-  document.getElementById('editorText').value = r.content || '';
-  document.getElementById('editorMask').classList.add('show');
-}
-function closeEditor(){ document.getElementById('editorMask').classList.remove('show'); }
-function saveEditor(){
-  var s = sdk(); if(!s || !editingPath) return;
-  var r = s.files.writeSharedText(editingPath, document.getElementById('editorText').value);
-  s.ui.toast(r && r.ok ? '文件已保存' : ('保存失败：' + (r && r.error || '')));
-  if(r && r.ok){ closeEditor(); refreshFiles(); }
-}
-function copyEditor(){ var s = sdk(); if(s) s.ui.copyText('文件内容', document.getElementById('editorText').value); }
-function qrFile(name, url){
-  var s = sdk(); if(!s || !url) return;
-  s.ui.showQrCard('FILE SHARE', name, url, '同一 Wi-Fi 下扫码即可直接下载该文件', '#10B981');
-}
-var pendingDelPath = '';
-function delFile(path, name){
-  pendingDelPath = path;
-  document.getElementById('confirmDesc').textContent = '确定要永久删除「' + name + '」吗？';
-  document.getElementById('confirmMask').classList.add('show');
-}
-function closeConfirm(){ document.getElementById('confirmMask').classList.remove('show'); pendingDelPath = ''; }
-function doConfirm(){
-  var s = sdk(); if(!s || !pendingDelPath) return;
-  var r = s.files.deleteShared(pendingDelPath);
-  closeConfirm();
-  s.ui.toast(r && r.ok ? '已删除' : ('删除失败：' + (r && r.error || '')));
-  refreshFiles();
-}
-
-function refreshNotes(){
-  var s = sdk(); if(!s) return;
-  var notes = s.notes.list() || {};
-  var list = Array.isArray(notes.items) ? notes.items : [];
-  var el = document.getElementById('noteList');
-  if(!list.length){ el.innerHTML = '<div class="empty">暂无共享便签</div>'; return; }
-  el.innerHTML = list.slice(0, 12).map(function(n){
-    return '<div class="item"><div class="row"><b>' + esc(n.title || '未命名便签') + '</b><span class="sub">' + esc(n.ownerLabel || '') + '</span></div>'
-      + '<div class="sub" style="margin-top:4px;white-space:pre-wrap;color:var(--lf-text)">' + esc(n.content || '') + '</div>'
-      + '<div class="btn-row">'
-      + '<button class="sm sec" onclick="copyStr(' + JSON.stringify(n.content || '') + ')">复制内容</button>'
-      + '<button class="sm danger" onclick="delNote(' + JSON.stringify(n.id || '') + ')">删除</button>'
-      + '</div></div>';
-  }).join('');
-}
-function pasteFromClipboard(){
-  var s = sdk(); if(!s) return;
-  var txt = s.ui.readClipboard();
-  if(!txt){ s.ui.toast('剪贴板为空'); return; }
-  document.getElementById('noteBody').value = txt;
-  s.ui.toast('已填入剪贴板内容');
-}
-function addNote(){
-  var s = sdk(); if(!s) return;
-  var t = document.getElementById('noteTitle').value.trim() || '快捷便签';
-  var b = document.getElementById('noteBody').value.trim();
-  if(!b){ s.ui.toast('请输入内容'); return; }
-  s.notes.upsert('', t, b);
-  document.getElementById('noteTitle').value = '';
-  document.getElementById('noteBody').value = '';
-  s.ui.toast('已发布到共享便签');
-  refreshNotes();
-}
-function delNote(id){
-  var s = sdk(); if(!s || !id) return;
-  s.notes.remove(id);
-  s.ui.toast('已删除便签');
-  refreshNotes();
-}
-
-function describeEvent(ev){
-  var p = ev.payload || {};
-  if(ev.name === 'transfer.uploaded') return '上传文件 ' + (p.name || p.relPath || '') + ' (' + fmtBytes(p.size) + ')';
-  if(ev.name === 'transfer.downloaded') return '下载文件 ' + (p.name || p.relPath || '') + ' (' + fmtBytes(p.size) + ')';
-  if(ev.name === 'transfer.deleted') return '删除文件 ' + (p.relPath || '');
-  if(ev.name === 'transfer.renamed') return '重命名 ' + (p.from || '') + ' → ' + (p.to || '');
-  if(ev.name === 'note.updated') return '便签更新：' + (p.title || '无标题');
-  if(ev.name === 'client.online_changed') return '局域网在线设备变为 ' + (p.onlineCount || 0) + ' 台';
-  if(ev.name === 'engine.state_changed') return '引擎 ' + (p.engine || '') + (String(p.running)==='true' ? ' 已启动' : ' 已停止') + (p.url ? (' · ' + p.url) : '');
-  if(ev.name === 'config.changed') return '插件配置已更新 (' + (p.pluginId || '') + ')';
-  return JSON.stringify(p);
-}
-
-function renderEvents(){
-  var filtered = evItems.filter(function(ev){
-    if(curEvFilter === '*') return true;
-    return ev.name && ev.name.indexOf(curEvFilter) === 0;
-  });
-  document.getElementById('evCount').textContent = filtered.length + ' 条';
-  var el = document.getElementById('evList');
-  if(!filtered.length){
-    el.innerHTML = '<div class="empty">暂无匹配事件，启停引擎或传输文件后会在此实时出现</div>';
-    return;
-  }
-  el.innerHTML = filtered.slice(0, 35).map(function(ev){
-    return '<div class="item"><div class="row"><span class="pill acc">' + esc(ev.name) + '</span><span class="sub">' + fmtTime(ev.timestamp) + '</span></div>'
-      + '<div style="font-size:13px;margin-top:6px;font-weight:600">' + esc(describeEvent(ev)) + '</div></div>';
-  }).join('');
-}
-
-function loadEventHistory(){
-  var s = sdk(); if(!s) return;
-  evItems = s.events.history(40) || [];
-  renderEvents();
-}
-function emitTestEvent(){
-  var s = sdk(); if(!s) return;
-  s.events.emit('plugin.console.ping', { source: '局域网控制台', time: fmtTime(Date.now()) });
-  s.ui.toast('已广播测试事件');
-  loadEventHistory();
-}
-
-function renderConfigAndServices(){
-  var s = sdk(); if(!s) return;
-  var cfg = s.config.getAll() || {};
-  if(cfg.defaultScanPort) document.getElementById('scanPort').value = cfg.defaultScanPort;
-  var labels = {
-    defaultScanPort: '默认扫描端口',
-    eventFilter: '默认事件过滤',
-    autoListen: '实时事件推送',
-    lanTitle: '局域网面板标题'
+  $('btnLoadApps').onclick = function(){
+    $('appsList').innerHTML = '<div class="sub">正在扫描已安装应用...</div>';
+    window.LiteFerry.apps.listInstalled(false).then(function(r){
+      allApps = (r && Array.isArray(r.apps)) ? r.apps : [];
+      renderApps();
+    });
   };
-  var html = '';
-  for(var k in cfg){
-    html += '<div class="kv-box"><div class="kv-k">' + esc(labels[k] || k) + '</div><div class="kv-v">' + esc(cfg[k]) + '</div></div>';
-  }
-  document.getElementById('cfgGrid').innerHTML = html || '<div class="empty">无配置项</div>';
+  $('inpAppFilter').addEventListener('input', renderApps);
 
-  var reg = (s.services.getRegistry() || {}).services || {};
-  var sh = '';
-  for(var sk in reg){
-    sh += '<span class="pill ' + (reg[sk] ? 'ok' : '') + '"><span class="dot"></span>' + esc(sk) + '</span>';
-  }
-  document.getElementById('svcGrid').innerHTML = sh;
-}
-function resetCfg(){
-  var s = sdk(); if(!s) return;
-  s.config.reset();
-  s.ui.toast('已恢复默认配置');
-  renderConfigAndServices();
-}
+  // Microserver
+  $('btnOpenWebQr').onclick = function(){
+    lastMount = window.LiteFerry.http.getMountInfo() || {};
+    var u = (lastMount.urls && lastMount.urls.length) ? lastMount.urls[0] : '';
+    if(!u){ window.LiteFerry.ui.toast('请先启动极速快传'); return; }
+    (window.LiteFerry.security ? window.LiteFerry.security.getApiToken().then(function(t){var tu=u+(t&&t.token?((u.indexOf('?')>=0?'&':'?')+'token='+encodeURIComponent(t.token)):''); window.LiteFerry.ui.showQrCard('电脑控制台', '轻渡超级工作台（已携带安全 Token）', tu, '扫码免密登录 · 远程看屏 / 提 APK / 相册直出', '#7C3AED');}) : window.LiteFerry.ui.showQrCard('电脑控制台', '轻渡超级工作台（浏览器版）', u, '远程看屏 / 提 APK / 直看相册 / 文件收集箱', '#7C3AED'));
+  };
+  $('btnPublishTunnel').onclick = function(){
+    var st = window.LiteFerry.engine.getStatus() || {};
+    var port = (st.fastTransfer && st.fastTransfer.port) || 8080;
+    window.LiteFerry.engine.openTunnel(port);
+  };
+  $('btnLoadGallery').onclick = function(){
+    $('galGrid').innerHTML = '<div class="sub">读取中...</div>';
+    window.LiteFerry.media.listGallery('image', 24).then(function(r){
+      var items = (r && Array.isArray(r.items)) ? r.items : [];
+      if(!items.length){ $('galGrid').innerHTML = '<div class="sub">未读到相册照片（请先授予轻渡存储/相册权限）</div>'; return; }
+      $('galGrid').innerHTML = items.map(function(it){
+        return '<div class="gal-item" data-gal-url="' + esc(it.streamUrl) + '" data-gal-name="' + esc(it.name) + '"><img src="' + esc(it.streamUrl) + '" loading="lazy"></div>';
+      }).join('');
+    });
+  };
+  $('galGrid').addEventListener('click', function(e){
+    var g = e.target.closest('[data-gal-url]');
+    if(!g) return;
+    var u = g.getAttribute('data-gal-url'), n = g.getAttribute('data-gal-name');
+    openModal('<div class="title">' + esc(n) + '</div><img src="' + esc(u) + '" style="width:100%;max-height:55vh;object-fit:contain;border-radius:12px;margin-bottom:10px"><div class="row"><button class="btn sec" style="flex:1" id="mClose">关闭</button><button class="btn" style="flex:1" id="mQrImg">扫码下载原图</button></div>');
+    $('mClose').onclick = closeModal;
+    $('mQrImg').onclick = function(){ closeModal(); window.LiteFerry.ui.showQrCard('相册原图直出', n, u, '免拷贝直连手机相册原图', '#0D9488'); };
+  });
 
-function bootSdk(instance){
-  if(!instance) return;
-  LF = instance;
-  renderOverview();
-  renderConfigAndServices();
-  loadEventHistory();
-  refreshFiles();
-
-  var lp = LF.ui.getLaunchParams() || {};
-  if(lp.slotAction && lp.slotAction.indexOf('tab:') === 0){
-    switchTab(lp.slotAction.slice(4));
+  function refreshDb(){
+    var kw = ($('inpDbSearch').value||'').trim();
+    var r = window.LiteFerry.db.query('notes_kb', kw, 40) || {};
+    var items = Array.isArray(r.items) ? r.items : [];
+    if(!items.length){ $('dbList').innerHTML = '<div class="sub">SQLite 知识库为空，点「+ 存入条目」体验本地持久化全文检索</div>'; return; }
+    $('dbList').innerHTML = items.map(function(it){
+      var d = it.doc || {};
+      return '<div class="item row"><div style="flex:1;min-width:0"><b>' + esc(d.title || it.id) + '</b><div class="sub">' + esc(d.body || '') + '</div></div>'
+        + '<button class="btn danger sm" data-del-doc="' + esc(it.id) + '">删</button></div>';
+    }).join('');
   }
-  if(LF.config.get('autoListen', true) !== false){
-    if(evDispose) evDispose();
-    evDispose = LF.events.on('*', function(ev){
-      evItems.unshift(ev);
-      if(evItems.length > 60) evItems.pop();
-      renderEvents();
-      if(ev.name === 'config.changed') renderConfigAndServices();
-      if(ev.name === 'engine.state_changed' || ev.name === 'client.online_changed') renderOverview();
-      if(ev.name === 'note.updated') refreshNotes();
+  $('btnDbSearch').onclick = refreshDb;
+  $('btnAddDoc').onclick = function(){
+    openModal('<div class="title">存入 SQLite 知识库</div><input class="inp" id="mDocT" placeholder="标题" style="margin-bottom:8px"><textarea class="inp" id="mDocB" placeholder="正文内容..." style="min-height:110px;margin-bottom:12px"></textarea><div class="row"><button class="btn sec" style="flex:1" id="mClose">取消</button><button class="btn" style="flex:1" id="mSaveDoc">保存</button></div>');
+    $('mClose').onclick = closeModal;
+    $('mSaveDoc').onclick = function(){
+      window.LiteFerry.db.put('notes_kb', '', {title: $('mDocT').value||'未命名', body: $('mDocB').value||''});
+      closeModal(); refreshDb();
+    };
+  };
+  $('dbList').addEventListener('click', function(e){
+    var d = e.target.closest('[data-del-doc]');
+    if(d){ window.LiteFerry.db.remove('notes_kb', d.getAttribute('data-del-doc')); refreshDb(); }
+  });
+
+  // Sync & WOL
+  function refreshSync(){
+    var st = window.LiteFerry.system.getDeviceStats() || {};
+    lastEngine = window.LiteFerry.engine.getStatus() || {};
+    $('stBatt').textContent = (st.batteryLevel>=0?st.batteryLevel+'%':'--') + (st.batteryCharging?'⚡':'') + '/' + (st.batteryTempC?st.batteryTempC.toFixed(1)+'°C':'--');
+    $('stRam').textContent = st.ramUsedPercent!=null ? st.ramUsedPercent+'%' : '--';
+    $('stDisk').textContent = st.storageAvailBytes ? fmtBytes(st.storageAvailBytes) : '--';
+    $('btnToggleFt').textContent = (lastEngine.fastTransfer && lastEngine.fastTransfer.running) ? '停止快传' : '启动快传';
+    $('btnToggleNas').textContent = (lastEngine.pocketNas && lastEngine.pocketNas.running) ? '停止 NAS' : '启动 NAS';
+
+    var wr = window.LiteFerry.wol.listDevices() || {};
+    var devs = Array.isArray(wr.devices) ? wr.devices : [];
+    if(!devs.length){
+      $('wolList').innerHTML = '<div class="sub">尚未添加电脑，点右上角「+ 添加电脑」填入主板网卡 MAC 即可一键远程开机。</div>';
+    } else {
+      $('wolList').innerHTML = devs.map(function(d){
+        return '<div class="item row"><div><b>💻 ' + esc(d.name) + '</b><div class="sub mono">' + esc(d.mac) + '</div></div>'
+          + '<div class="row" style="gap:6px"><button class="btn ok sm" data-wake-mac="' + esc(d.mac) + '">一键开机</button>'
+          + '<button class="btn danger sm" data-del-wol="' + esc(d.id) + '">删</button></div></div>';
+      }).join('');
+    }
+  }
+  $('btnRefreshSync').onclick = refreshSync;
+  $('btnAddWol').onclick = function(){
+    openModal('<div class="title">添加 Wake-on-LAN 电脑</div><input class="inp" id="mWolName" placeholder="电脑名称（如：卧室台式机）" style="margin-bottom:8px"><input class="inp mono" id="mWolMac" placeholder="MAC 地址（如：AA:BB:CC:DD:EE:FF）" style="margin-bottom:12px"><div class="row"><button class="btn sec" style="flex:1" id="mClose">取消</button><button class="btn" style="flex:1" id="mSaveWol">保存</button></div>');
+    $('mClose').onclick = closeModal;
+    $('mSaveWol').onclick = function(){
+      var n = ($('mWolName').value||'').trim() || '我的电脑';
+      var m = ($('mWolMac').value||'').trim();
+      if(!m){ window.LiteFerry.ui.toast('请输入 MAC 地址'); return; }
+      window.LiteFerry.wol.saveDevice({name:n, mac:m});
+      closeModal(); refreshSync();
+    };
+  };
+  $('wolList').addEventListener('click', function(e){
+    var w = e.target.closest('[data-wake-mac]');
+    if(w){
+      window.LiteFerry.wol.wake(w.getAttribute('data-wake-mac'), '', 9).then(function(r){
+        window.LiteFerry.system.vibrate(40);
+        window.LiteFerry.ui.toast(r && r.ok ? ('⚡ 已广播开机魔术包至 ' + r.mac) : ('失败：' + (r && r.error || '')));
+      });
+    }
+    var del = e.target.closest('[data-del-wol]');
+    if(del){ window.LiteFerry.wol.removeDevice(del.getAttribute('data-del-wol')); refreshSync(); }
+  });
+  $('btnToggleFt').onclick = function(){
+    if(lastEngine.fastTransfer && lastEngine.fastTransfer.running) window.LiteFerry.engine.stopFastTransfer();
+    else window.LiteFerry.engine.startFastTransfer();
+    setTimeout(refreshSync, 600);
+  };
+  $('btnToggleNas').onclick = function(){
+    if(lastEngine.pocketNas && lastEngine.pocketNas.running) window.LiteFerry.engine.stopPocketNas();
+    else window.LiteFerry.engine.startPocketNas();
+    setTimeout(refreshSync, 600);
+  };
+  $('btnKeepScreen').onclick = function(){
+    keepScreen = !keepScreen;
+    window.LiteFerry.system.setKeepScreenOn(keepScreen);
+    $('btnKeepScreen').textContent = '💡 常亮：' + (keepScreen ? '开' : '关');
+  };
+  $('btnNotifyNow').onclick = function(){
+    window.LiteFerry.system.vibrate(35);
+    window.LiteFerry.system.notify('轻渡超级工作台', '原生通知与硬件引擎运行正常！');
+  };
+
+  // Automation
+  function refreshAuto(){
+    var r = window.LiteFerry.automation.list() || {};
+    var rules = Array.isArray(r.rules) ? r.rules : [];
+    $('rulesList').innerHTML = rules.map(function(it){
+      return '<div class="item row"><div style="flex:1"><b>' + esc(it.name) + '</b> <span class="badge">' + esc(it.event) + '</span><div class="sub">' + esc(it.action) + ' → ' + esc(it.target||'') + '</div></div>'
+        + '<div class="switch ' + (it.enabled?'on':'') + '" data-tog="' + esc(it.id) + '" data-n="' + (it.enabled?'0':'1') + '"></div></div>';
+    }).join('') || '<div class="sub">暂无规则</div>';
+    var lr = window.LiteFerry.automation.logs(15) || {};
+    var logs = Array.isArray(lr.logs) ? lr.logs : [];
+    $('autoLogs').innerHTML = logs.map(function(l){
+      return '<div class="item"><b>' + esc(l.rule) + '</b><div class="sub">' + (l.ok?'✅ ':'❌ ') + esc(l.detail) + '</div></div>';
+    }).join('') || '<div class="sub">暂无执行日志</div>';
+  }
+  $('rulesList').addEventListener('click', function(e){
+    var sw = e.target.closest('[data-tog]');
+    if(sw){ window.LiteFerry.automation.toggle(sw.getAttribute('data-tog'), sw.getAttribute('data-n')==='1'); refreshAuto(); }
+  });
+  $('btnTestWh').onclick = function(){
+    window.LiteFerry.events.emit('webhook.received', {pluginId:'sample.lan_toolbox', message:'后台自动化引擎响应测试成功！'});
+    setTimeout(refreshAuto, 400);
+  };
+  $('btnNewRule').onclick = function(){
+    openModal('<div class="title">新建后台规则</div><input class="inp" id="mRn" placeholder="规则名" style="margin-bottom:8px"><select class="inp" id="mRe" style="margin-bottom:8px"><option value="transfer.uploaded">文件上传</option><option value="webhook.received">收到 Webhook</option><option value="clipboard.synced">剪贴板同步</option><option value="file.changed">文件监听变化</option><option value="sync.completed">同步任务完成</option><option value="schedule.interval">定时周期触发</option><option value="battery.low">低电量触发</option></select><select class="inp" id="mRa" style="margin-bottom:8px"><option value="move_to_dir">自动归档目录</option><option value="auto_unzip">自动解压 ZIP</option><option value="notify">弹系统通知</option></select><input class="inp" id="mRt" placeholder="目标目录 / 通知文案" style="margin-bottom:12px"><div class="row"><button class="btn sec" style="flex:1" id="mClose">取消</button><button class="btn" style="flex:1" id="mSaveR">保存</button></div>');
+    $('mClose').onclick = closeModal;
+    $('mSaveR').onclick = function(){
+      window.LiteFerry.automation.upsert({name:$('mRn').value||'自定义规则', event:$('mRe').value, action:$('mRa').value, target:$('mRt').value||'', notify:true, enabled:true});
+      closeModal(); refreshAuto();
+    };
+  };
+
+  // Files Pro
+  function refreshFiles(){
+    $('filePathLabel').textContent = '目录：/' + curDir;
+    $('btnUpDir').style.display = curDir ? 'inline-flex' : 'none';
+    $('zipCount').textContent = String(Object.keys(selectedPaths).filter(function(k){return selectedPaths[k];}).length);
+    var r = window.LiteFerry.files.listShared(curDir) || {};
+    var items = Array.isArray(r.items) ? r.items : [];
+    $('filesList').innerHTML = items.map(function(it){
+      var isZip = /\.zip$/i.test(it.name||'');
+      return '<div class="item"><div class="row"><label style="display:flex;align-items:center;gap:8px;flex:1;min-width:0"><input type="checkbox" data-sel="' + esc(it.path) + '" ' + (selectedPaths[it.path]?'checked':'') + '><div style="min-width:0"><div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (it.isDir?'📁 ':'📄 ') + esc(it.name) + '</div><div class="sub">' + (it.isDir?'目录':fmtBytes(it.size)) + '</div></div></label></div>'
+        + '<div class="row-wrap" style="margin-top:6px">'
+        + (it.isDir ? '<button class="btn sec sm" data-odir="' + esc(it.path) + '">进入</button>'
+          : ((isZip ? '<button class="btn ok sm" data-uz="' + esc(it.path) + '">解压</button>' : '')
+            + '<button class="btn sm" data-sh="' + esc(it.path) + '">系统分享</button>'))
+        + '<button class="btn danger sm" data-df="' + esc(it.path) + '">删</button></div></div>';
+    }).join('') || '<div class="sub">目录为空</div>';
+  }
+  $('btnPickImport').onclick = function(){ window.LiteFerry.files.pickAndImport().then(function(r){ if(r&&r.ok){ window.LiteFerry.ui.toast('已导入：'+r.name); refreshFiles(); } }); };
+  $('btnReloadFiles').onclick = refreshFiles;
+  $('btnUpDir').onclick = function(){ var i=curDir.lastIndexOf('/'); curDir=i>=0?curDir.slice(0,i):''; refreshFiles(); };
+  $('btnZipSel').onclick = function(){
+    var ps = Object.keys(selectedPaths).filter(function(k){return selectedPaths[k];});
+    if(!ps.length){ window.LiteFerry.ui.toast('请先勾选文件'); return; }
+    window.LiteFerry.files.zip(ps, (curDir?curDir+'/':'')+'打包_'+Date.now()+'.zip').then(function(r){ selectedPaths={}; window.LiteFerry.ui.toast(r&&r.ok?'打包成功':'失败'); refreshFiles(); });
+  };
+  $('filesList').addEventListener('change', function(e){ if(e.target.hasAttribute('data-sel')){ selectedPaths[e.target.getAttribute('data-sel')]=e.target.checked; $('zipCount').textContent=String(Object.keys(selectedPaths).filter(function(k){return selectedPaths[k];}).length); } });
+  $('filesList').addEventListener('click', function(e){
+    var el;
+    if((el=e.target.closest('[data-odir]'))){ curDir=el.getAttribute('data-odir'); refreshFiles(); }
+    else if((el=e.target.closest('[data-sh]'))){ window.LiteFerry.files.shareFile(el.getAttribute('data-sh')); }
+    else if((el=e.target.closest('[data-uz]'))){ window.LiteFerry.files.unzip(el.getAttribute('data-uz'),'').then(function(r){ window.LiteFerry.ui.toast(r&&r.ok?'解压完成':'失败'); refreshFiles(); }); }
+    else if((el=e.target.closest('[data-df]'))){ window.LiteFerry.files.deleteShared(el.getAttribute('data-df')); refreshFiles(); }
+  });
+
+  
+  // v9.3 Security & P2 Enhancements
+  var curApiToken = '';
+  var curLanTokenReq = true;
+  function appendP2Log(msg){
+    var box = $('p2LogBox');
+    if(!box) return;
+    var t = new Date().toTimeString().slice(0,8);
+    box.textContent = '[' + t + '] ' + msg + '\n' + box.textContent.slice(0, 1200);
+  }
+  function refreshSec(){
+    var LF = window.LiteFerry;
+    if(!LF || !LF.security) return;
+    var featCnt = (LF.compat && LF.compat.features) ? LF.compat.features.length : 0;
+    $('secSdkMeta').textContent = 'SDK ' + (LF.sdkVersion||'9.3.0') + ' · apiLevel ' + (LF.apiLevel||4) + ' · ' + featCnt + ' 项能力就绪';
+    LF.security.getApiToken().then(function(r){
+      curApiToken = (r && r.token) ? r.token : '';
+      curLanTokenReq = !!(r && r.lanTokenRequired);
+      $('secTokenBox').textContent = curApiToken ? ('X-LiteFerry-Token: ' + curApiToken) : '未生成';
+      $('swLanToken').classList.toggle('on', curLanTokenReq);
+    });
+    LF.security.getPermissions().then(function(r){
+      var dec = (r && Array.isArray(r.declared)) ? r.declared : [];
+      $('secPermsList').innerHTML = dec.map(function(it){
+        var col = it.tier==='dangerous' ? '#EF4444' : (it.tier==='elevated' ? '#F59E0B' : '#10B981');
+        return '<span class="badge" style="border:1px solid '+col+';color:'+col+'">' + esc(it.scope) + ' · ' + esc(it.tier) + '</span>';
+      }).join('') || '<span class="sub">无</span>';
+      var gs = (r && Array.isArray(r.permanentGrants)) ? r.permanentGrants : [];
+      $('secGrantsText').textContent = '当前已记住的永久敏感授权：' + (gs.length ? gs.join('、') : '无（首次执行高危操作将弹窗确认）');
     });
   }
-}
+  $('btnCopyToken').onclick = function(){
+    if(!curApiToken){ window.LiteFerry.ui.toast('暂无 Token'); return; }
+    window.LiteFerry.ui.copyText('轻渡 API Token', curApiToken);
+    window.LiteFerry.ui.toast('已复制 API Token');
+  };
+  $('btnRotateToken').onclick = function(){
+    window.LiteFerry.security.rotateApiToken().then(function(r){
+      window.LiteFerry.ui.toast(r && r.ok ? '已轮换新 Token，旧链接失效' : '轮换失败');
+      refreshSec();
+    });
+  };
+  $('swLanToken').onclick = function(){
+    var next = !curLanTokenReq;
+    window.LiteFerry.security.setLanTokenRequired(next).then(function(){
+      window.LiteFerry.ui.toast(next ? '已开启局域网敏感接口 Token 强校验' : '已关闭局域网强校验（外网穿透仍强制校验）');
+      refreshSec();
+    });
+  };
+  $('btnRevokeGrants').onclick = function(){
+    window.LiteFerry.security.revokeGrants().then(function(){
+      window.LiteFerry.ui.toast('已撤销所有敏感操作的永久授权');
+      refreshSec();
+    });
+  };
+  $('btnTestClipAuth').onclick = function(){
+    window.LiteFerry.ui.readClipboardAsync().then(function(r){
+      if(r && r.ok) appendP2Log('剪贴板授权读取成功（' + (r.text||'').length + ' 字）：' + (r.text||'').slice(0,40));
+      else appendP2Log('剪贴板读取拦截 [' + (r&&r.code) + ']：' + (r&&r.error||''));
+      refreshSec();
+    });
+  };
+  $('btnWatchRec').onclick = function(){
+    window.LiteFerry.files.watch('', true).then(function(r){
+      appendP2Log(r && r.ok ? ('递归监听已启动，共监控 ' + r.activeWatchCount + ' 个目录') : ('监听失败：' + (r&&r.error)));
+    });
+  };
+  $('btnUnwatchRec').onclick = function(){
+    window.LiteFerry.files.unwatch().then(function(r){
+      appendP2Log('已停止全部目录监听（释放 ' + (r&&r.stoppedCount||0) + ' 个）');
+    });
+  };
+  $('btnIpcDemo').onclick = function(){
+    window.LiteFerry.ipc.registerService('toolbox.ping', '轻渡工作台状态探针', function(req){
+      appendP2Log('收到 IPC 调用：' + JSON.stringify(req));
+    }).then(function(){
+      return window.LiteFerry.ipc.listServices();
+    }).then(function(r){
+      var list = (r && Array.isArray(r.services)) ? r.services : [];
+      appendP2Log('当前活跃 IPC 服务（' + list.length + '）：' + list.map(function(x){return x.key;}).join(', '));
+    });
+  };
+  $('btnRemoteSync').onclick = function(){
+    var u = ($('inpRemoteSync').value||'').trim();
+    if(!u){ window.LiteFerry.ui.toast('请先输入远端轻渡地址'); return; }
+    window.LiteFerry.sync.create({name:'跨设备拉取', remoteUrl:u, token:curApiToken, targetDir:'远端同步'}).then(function(c){
+      if(!c || !c.ok) { appendP2Log('创建同步失败：' + (c&&c.error)); return; }
+      appendP2Log('开始跨机拉取：' + u);
+      return window.LiteFerry.sync.start(c.task.id);
+    }).then(function(r){
+      if(r) appendP2Log(r.ok ? ('跨机同步完成：拉取 ' + r.result.copied + ' 个，跳过 ' + r.result.skipped + ' 个') : ('同步失败：' + r.error));
+    });
+  };
+  $('btnWebdavList').onclick = function(){
+    var u = ($('inpWebdavUrl').value||'').trim();
+    if(!u){ window.LiteFerry.ui.toast('请先输入 WebDAV 地址'); return; }
+    window.LiteFerry.storage.connect({provider:'webdav', url:u}).then(function(c){
+      if(!c || !c.ok){ appendP2Log('WebDAV 连接失败：' + (c&&c.error)); return; }
+      return window.LiteFerry.storage.webdavList(c.connectionId, '/');
+    }).then(function(r){
+      if(r) appendP2Log(r.ok ? ('WebDAV 列举成功，共 ' + r.count + ' 项') : ('列举失败：' + r.error));
+    });
+  };
+  if(window.LiteFerry && window.LiteFerry.events){
+    window.LiteFerry.events.on('file.changed', function(ev){
+      if(ev && ev.payload) appendP2Log('文件变化 [' + ev.payload.action + '] ' + (ev.payload.relPath||ev.payload.path||''));
+    });
+    window.LiteFerry.events.on('task.progress', function(ev){
+      if(ev && ev.payload) appendP2Log('任务进度 [' + ev.payload.type + '] ' + ev.payload.percent + '% (' + ev.payload.status + ')');
+    });
+  }
 
-window.onLiteFerryReady = bootSdk;
-window.addEventListener('liteferry:ready', function(){ if(!LF && window.LiteFerry) bootSdk(window.LiteFerry); });
-if(window.LiteFerry) bootSdk(window.LiteFerry);
+  window.onLiteFerryReady = function(LF){
+    var cfg = LF.config.getAll() || {};
+    if(cfg.keepScreenOn){ keepScreen=true; LF.system.setKeepScreenOn(true); $('btnKeepScreen').textContent='💡 常亮：开'; }
+    var lp = LF.ui.getLaunchParams() || {};
+    if(lp.slotAction==='open_micro') switchTab('micro');
+    else if(lp.slotAction==='open_sync') switchTab('sync');
+    else refreshCtrl();
+  };
+  if(window.LiteFerry && !window.__lfBooted){ window.__lfBooted=true; window.onLiteFerryReady(window.LiteFerry); }
+})();
 </script>
 </body>
 </html>
